@@ -2,7 +2,7 @@
 
 A camera-equipped robot drives a loop through a simulated indoor environment. At 1.8 s its camera stops delivering images. Six scheduled exposures are missing, the visual estimator marks tracking lost, and it recovers on the image captured at 2.4 s. Open the Rust viewer at either timestamp to inspect what the camera saw, which features supported a pose, and how the reference and estimate subsequently diverged. [Annotated 23.5-second recording](reports/indoor-loop.mp4) · [Flagship measurements](reports/flagship.json)
 
-![Native desktop viewer displaying a recorded camera image, spatial map, and diagnostics](visualization/benchmarks/flagship-desktop.png)
+![Native desktop viewer displaying a recorded camera image, spatial map, and diagnostics](reports/windows-gpu-replay.png)
 
 To inspect the saved run, download the native viewer recording or its Rerun export. The native recording opens directly in `p4-view`. [Flagship recording release](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v2) · [Technical ownership and role-specific evidence](docs/portfolio.md)
 
@@ -55,7 +55,7 @@ Three independent runs per vehicle produced identical output file hashes on the 
 
 The desktop viewer opened an 808,734,720-byte recording at 148,332 KiB peak resident memory. On the 95 MB flagship recording, warm random IMU lookups took 5.00 µs median using the temporal index and 477.80 µs using a forced table scan. A synchronized image, spatial and time-series snapshot took 11.58 ms median. These measurements used a local Linux filesystem under WSL 2. [Viewer measurements and workloads](visualization/benchmarks/README.md)
 
-The native Windows viewer also rendered the flagship on an NVIDIA RTX 4060 Laptop GPU using Direct3D 12. For a 40,000-point scene at 640×480, reusing the static viewport reduced median spatial rendering cost per update from 0.462 to 0.062 ms. The two paths produced identical final pixels. [Hardware test and screenshot](reports/windows-gpu.md)
+The native Windows viewer also rendered the flagship on an NVIDIA RTX 4060 Laptop GPU using Direct3D 12. For a 40,000-point scene at 640×480, reusing the static viewport reduced median spatial rendering cost per update from 0.452 to 0.082 ms. The two paths produced identical final pixels. [Hardware test and screenshot](reports/windows-gpu.md)
 
 The two public sequences exposed different failure patterns. P4 produced estimates for 146 of 147 selected exposures in the Bonn balloon scene and 97 of 409 on the TUM Pioneer robot. The latter includes 130 exposures without a depth match inside 20 ms. The figure plots only supported positions and shows coverage for both P4 and the OpenCV RGB-D ICP baseline. [Reproduction and alignment method](docs/evaluation.md) · [Sequence-level results and lost intervals](reports/public-evaluation.json)
 

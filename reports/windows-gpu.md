@@ -1,11 +1,11 @@
 # Native Windows GPU rendering
 
-The release viewer opened the 95,424,512-byte flagship recording on an NVIDIA GeForce RTX 4060 Laptop GPU using Direct3D 12. At 17.4 s the desktop showed the tracked RGB frame, feature overlay, map landmarks, trajectories, time series, and a verified loop matched to 2.4 s. The window capture contains 2,240×1,190 pixels at the host display scaling. [Desktop capture](windows-gpu-replay.png) · [Adapter, artifact hashes and measured results](windows-gpu.json)
+The release viewer opened the 95,428,608-byte flagship recording on an NVIDIA GeForce RTX 4060 Laptop GPU using Direct3D 12. At 17.4 s the desktop showed the tracked RGB frame, feature overlay, map landmarks, trajectories, time series, and a verified loop matched to 2.4 s. The window capture contains 2,240×1,190 pixels at the host display scaling. [Desktop capture](windows-gpu-replay.png) · [Adapter, artifact hashes and measured results](windows-gpu.json)
 
 | Spatial rendering experiment | Median ms/update | p95 ms/update |
 | --- | ---: | ---: |
-| Redraw after every UI update | 0.462 | 0.719 |
-| Reuse unchanged spatial viewport | 0.062 | 0.125 |
+| Redraw after every UI update | 0.452 | 0.873 |
+| Reuse unchanged spatial viewport | 0.082 | 0.162 |
 
 The benchmark uploaded 40,000 points once to a 640×480 offscreen color target. Each sample contained 20 UI updates and four camera orbits. It used one warm-up and five measured samples per implementation. Each update waited for submitted GPU work. After each sample the benchmark copied the texture to a CPU-visible buffer, checked that it contained geometry, and compared the complete image byte-for-byte across implementations. The table measures spatial pass work in this workload. Full-window frame time, input latency and sustained playback throughput require separate measurements.
 
@@ -16,5 +16,5 @@ With a native MSVC Rust toolchain and the repository Python requirements install
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) 'work/windows-gpu/target'
 cargo build --release --locked --manifest-path visualization/Cargo.toml --bin p4-view --example measure
-python scripts/windows-gpu-validate.py work/windows-gpu/target/release build/flagship-v2.p4db work/windows-gpu/repeat --time 17400000000
+python scripts/windows-gpu-validate.py work/windows-gpu/target/release work/flagship-v3.p4db work/windows-gpu/repeat --time 17400000000
 ```
