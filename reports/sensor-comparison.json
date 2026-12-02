@@ -1,0 +1,443 @@
+{
+  "protocol": "Complete selected acquisition timelines; rates use first-to-last exposure intervals. Estimator time uses workstation monotonic time around decode through return on replay. No sensor transport or queueing boundary in the public archives. Reference motion sums at selected acquisitions, skipping unavailable references or gaps >0.5s.",
+  "simulation": {
+    "sequence": "seeded indoor ground loop",
+    "calibration": {
+      "width": 320,
+      "height": 240,
+      "fx": 220,
+      "fy": 220,
+      "cx": 159.5,
+      "cy": 119.5,
+      "depth_scale": 1000,
+      "distortion": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "model": "pinhole"
+    },
+    "timing": {
+      "selected_acquisitions": {
+        "samples": 236,
+        "duration_s": 23.5,
+        "hz": 10.0,
+        "interval_ms": {
+          "count": 235,
+          "median": 100.0,
+          "p95": 100.0,
+          "max": 100.0
+        }
+      },
+      "usable_pairs": {
+        "samples": 230,
+        "duration_s": 23.5,
+        "hz": 9.74468085106383,
+        "interval_ms": {
+          "count": 229,
+          "median": 100.0,
+          "p95": 100.0,
+          "max": 700.0
+        }
+      },
+      "unpaired_acquisitions": 6,
+      "source_rgb_hz": 10.0,
+      "original_rgb_slots": 236,
+      "selected_stride": 1,
+      "skew_source": "shared capture event for aligned simulator RGB and depth",
+      "capture_to_delivery_ms": {
+        "count": 230,
+        "median": 23.934417500000002,
+        "p95": 27.550233249999998,
+        "max": 27.954226
+      },
+      "signed_depth_minus_rgb_ms": {
+        "count": 230,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "absolute_rgb_depth_skew_ms": {
+        "count": 230,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "reference_motion": {
+      "interpolated_samples": 236,
+      "covered_segments": 235,
+      "covered_segment_time_s": 23.500000000000064,
+      "sum_translation_m": 11.453016338798804,
+      "sum_rotation_deg": 452.58542075917325,
+      "mean_speed_mps": 0.4873623973956925
+    },
+    "replay_decode_through_return_valid_pose_ms": {
+      "count": 230,
+      "median": 51.43474997021258,
+      "p95": 329.60835989797465,
+      "max": 647.328999824822
+    },
+    "replay_decode_through_return_failed_pair_ms": null,
+    "physical_capture_to_live_pose_ms": null,
+    "paired_without_pose": 0,
+    "localization": {
+      "scheduled": 236,
+      "estimated": 230,
+      "coverage": 0.9745762711864406,
+      "reference_matches": 230,
+      "untracked_intervals_ns": [
+        [
+          1800000000,
+          2300000000
+        ]
+      ],
+      "ate_se3_rmse_m": 0.02365186544282174,
+      "ate_first_pose_rmse_m": 0.03521158270786485,
+      "rpe_1s_translation_rmse_m": 0.022652241059701504,
+      "rpe_1s_rotation_rmse_deg": 0.4362079380241981,
+      "rpe_pairs": 214
+    },
+    "input_sha256": {
+      "observations/frames.csv": "4e02486a7ca539f90d831bf20ff20e585c11983da9c7cab473769833f146dcaf",
+      "observations/calibration.json": "b139212fd3fb64f97d3ea245fdf531593525c0d4fc0920f50e6cc6d22301187b",
+      "reference/trajectory.csv": "2f99f9154d95722c9b04f9080c5ae295d233195e95aedfaa6b09826158f5e16a",
+      "estimate/trajectory.csv": "c053432a01b828f33fb086e9f44d8df35ee040349d6e8f89b4405804793808a7",
+      "estimate/states.csv": "92d9f377768d5b322dab6a043ddd95282b91687c0e1ffcae9747e771d16aaee5",
+      "scenario.cfg": "40cf4447e8c94a406e3fe6771f7a48ecc7f3422b2f29b88a8f42d172d44519fc"
+    }
+  },
+  "tum": {
+    "sequence": "rgbd_dataset_freiburg2_pioneer_360",
+    "calibration": {
+      "width": 640,
+      "height": 480,
+      "fx": 525.0,
+      "fy": 525.0,
+      "cx": 319.5,
+      "cy": 239.5,
+      "depth_scale": 5000
+    },
+    "timing": {
+      "selected_acquisitions": {
+        "samples": 409,
+        "duration_s": 72.09411200000001,
+        "hz": 5.659269372788723,
+        "interval_ms": {
+          "count": 408,
+          "median": 168.5905,
+          "p95": 235.539,
+          "max": 299.914
+        }
+      },
+      "usable_pairs": {
+        "samples": 279,
+        "duration_s": 72.09411200000001,
+        "hz": 3.8560707981256495,
+        "interval_ms": {
+          "count": 278,
+          "median": 199.76549999999997,
+          "p95": 642.4627999999992,
+          "max": 1068.393
+        }
+      },
+      "unpaired_acquisitions": 130,
+      "source_rgb_hz": 16.97780811836617,
+      "original_rgb_slots": 1225,
+      "selected_stride": 3,
+      "skew_source": "depth timestamp minus RGB timestamp on selected matched pairs",
+      "capture_to_delivery_ms": null,
+      "signed_depth_minus_rgb_ms": {
+        "count": 279,
+        "median": 0.024,
+        "p95": 3.1330999999999958,
+        "max": 19.066
+      },
+      "absolute_rgb_depth_skew_ms": {
+        "count": 279,
+        "median": 0.026,
+        "p95": 3.1330999999999958,
+        "max": 19.066
+      }
+    },
+    "reference_motion": {
+      "interpolated_samples": 409,
+      "covered_segments": 408,
+      "covered_segment_time_s": 72.094112,
+      "sum_translation_m": 16.225935106192253,
+      "sum_rotation_deg": 961.9641870019994,
+      "mean_speed_mps": 0.22506602350816463
+    },
+    "replay_decode_through_return_valid_pose_ms": {
+      "count": 97,
+      "median": 73.1112000066787,
+      "p95": 853.0268200673162,
+      "max": 941.6811999399215
+    },
+    "replay_decode_through_return_failed_pair_ms": {
+      "count": 182,
+      "median": 285.00540007371455,
+      "p95": 309.4553548377007,
+      "max": 508.4806000813842
+    },
+    "physical_capture_to_live_pose_ms": null,
+    "paired_without_pose": 182,
+    "localization": {
+      "scheduled": 409,
+      "estimated": 97,
+      "coverage": 0.2371638141809291,
+      "reference_matches": 97,
+      "untracked_intervals_ns": [
+        [
+          1311876801351680000,
+          1311876801351680000
+        ],
+        [
+          1311876802384395000,
+          1311876802532193000
+        ],
+        [
+          1311876802852929000,
+          1311876802953446000
+        ],
+        [
+          1311876803202878000,
+          1311876803202878000
+        ],
+        [
+          1311876804287164000,
+          1311876804687489000
+        ],
+        [
+          1311876805087868000,
+          1311876805087868000
+        ],
+        [
+          1311876805489717000,
+          1311876805489717000
+        ],
+        [
+          1311876805819838000,
+          1311876805991081000
+        ],
+        [
+          1311876806820942000,
+          1311876807389007000
+        ],
+        [
+          1311876808156335000,
+          1311876843163023000
+        ],
+        [
+          1311876844029082000,
+          1311876844029082000
+        ],
+        [
+          1311876844627850000,
+          1311876844627850000
+        ],
+        [
+          1311876845365398000,
+          1311876845365398000
+        ],
+        [
+          1311876846096476000,
+          1311876846534674000
+        ],
+        [
+          1311876847002407000,
+          1311876847002407000
+        ],
+        [
+          1311876847431298000,
+          1311876847431298000
+        ],
+        [
+          1311876848066029000,
+          1311876848066029000
+        ],
+        [
+          1311876848470768000,
+          1311876848470768000
+        ],
+        [
+          1311876849069842000,
+          1311876849502103000
+        ],
+        [
+          1311876850070552000,
+          1311876850370466000
+        ],
+        [
+          1311876850906344000,
+          1311876851106236000
+        ],
+        [
+          1311876851806280000,
+          1311876851806280000
+        ],
+        [
+          1311876852474232000,
+          1311876852474232000
+        ],
+        [
+          1311876852906294000,
+          1311876852906294000
+        ],
+        [
+          1311876853374599000,
+          1311876853374599000
+        ],
+        [
+          1311876853774298000,
+          1311876853774298000
+        ],
+        [
+          1311876854206836000,
+          1311876854206836000
+        ],
+        [
+          1311876855174634000,
+          1311876855174634000
+        ],
+        [
+          1311876855610177000,
+          1311876855610177000
+        ],
+        [
+          1311876857278310000,
+          1311876857278310000
+        ],
+        [
+          1311876858978468000,
+          1311876858978468000
+        ],
+        [
+          1311876859346518000,
+          1311876859346518000
+        ],
+        [
+          1311876860613647000,
+          1311876860613647000
+        ],
+        [
+          1311876860981592000,
+          1311876872492280000
+        ]
+      ],
+      "ate_se3_rmse_m": 0.14178578806078873,
+      "ate_first_pose_rmse_m": 0.20424947795797746,
+      "rpe_1s_translation_rmse_m": 0.10799190093431309,
+      "rpe_1s_rotation_rmse_deg": 1.5417977949275103,
+      "rpe_pairs": 33
+    },
+    "input_sha256": {
+      "observations/frames.csv": "b74727d07ebbac9c6aaad9b23ee19cc7269c5ddd71642c22ddf2ad6d3b52573f",
+      "observations/calibration.json": "08c4cd8aedb75b7a0c5491deaf6419584553f83f0db1220e6a8c6374d8f91123",
+      "reference/trajectory.csv": "4f120a15b8961f728019b1f52b990bfb145173466311270ae299d3aab414a1da",
+      "estimate/trajectory.csv": "e8f0c0c38763d54b66f2ebbfa90145ab8fc07ccb3ab167ac93fc2223f672886f",
+      "estimate/states.csv": "b3ac5d272235a4dfd786277b0def3b429d817ac44f62af183c1d85219ff962a4",
+      "observations/association.csv": "4c81f54789e0c380c8b1b738fe5ae390808507ef47d8c719b9591e99b4892aae",
+      "dataset.json": "01c3cdc456c8d7e9aa8619f0f7faae52db08ecd9a545ae8831deafec3534bb1a"
+    }
+  },
+  "bonn": {
+    "sequence": "rgbd_bonn_balloon",
+    "calibration": {
+      "width": 640,
+      "height": 480,
+      "fx": 542.822841,
+      "fy": 542.57687,
+      "cx": 315.59352,
+      "cy": 237.756098,
+      "depth_scale": 5000
+    },
+    "timing": {
+      "selected_acquisitions": {
+        "samples": 147,
+        "duration_s": 14.678960000000002,
+        "hz": 9.946208723233797,
+        "interval_ms": {
+          "count": 146,
+          "median": 100.55,
+          "p95": 100.905,
+          "max": 101.11
+        }
+      },
+      "usable_pairs": {
+        "samples": 146,
+        "duration_s": 14.57906,
+        "hz": 9.945771538082703,
+        "interval_ms": {
+          "count": 145,
+          "median": 100.55,
+          "p95": 100.90599999999999,
+          "max": 101.11
+        }
+      },
+      "unpaired_acquisitions": 1,
+      "source_rgb_hz": 29.838626169701392,
+      "original_rgb_slots": 439,
+      "selected_stride": 3,
+      "skew_source": "depth timestamp minus RGB timestamp on selected matched pairs",
+      "capture_to_delivery_ms": null,
+      "signed_depth_minus_rgb_ms": {
+        "count": 146,
+        "median": 0.65,
+        "p95": 15.225,
+        "max": 16.64
+      },
+      "absolute_rgb_depth_skew_ms": {
+        "count": 146,
+        "median": 8.739999999999998,
+        "p95": 15.9025,
+        "max": 16.64
+      }
+    },
+    "reference_motion": {
+      "interpolated_samples": 146,
+      "covered_segments": 145,
+      "covered_segment_time_s": 14.579060000000004,
+      "sum_translation_m": 2.7450477064529997,
+      "sum_rotation_deg": 195.7974568911279,
+      "mean_speed_mps": 0.18828701620358232
+    },
+    "replay_decode_through_return_valid_pose_ms": {
+      "count": 146,
+      "median": 87.37634995486587,
+      "p95": 241.90697498852387,
+      "max": 586.5102000534534
+    },
+    "replay_decode_through_return_failed_pair_ms": null,
+    "physical_capture_to_live_pose_ms": null,
+    "paired_without_pose": 0,
+    "localization": {
+      "scheduled": 147,
+      "estimated": 146,
+      "coverage": 0.9931972789115646,
+      "reference_matches": 146,
+      "untracked_intervals_ns": [
+        [
+          1548266469852810000,
+          1548266469852810000
+        ]
+      ],
+      "ate_se3_rmse_m": 0.06853325153717722,
+      "ate_first_pose_rmse_m": 0.824725588919197,
+      "rpe_1s_translation_rmse_m": 0.3017260851800019,
+      "rpe_1s_rotation_rmse_deg": 18.478623009866496,
+      "rpe_pairs": 136
+    },
+    "input_sha256": {
+      "observations/frames.csv": "69b1a340ca8e4f3e43f8a998d84adfe6bd9bda7a39168c5689718a22749fa71e",
+      "observations/calibration.json": "ad190ba158ccf9e5ae888b292e214802ab3ad0d30cb5082906422670c02699a9",
+      "reference/trajectory.csv": "430cc68923ca62b360f3bdf8d38ae473d89fe69e0f1a0fcce5ee3ec450ab7bc4",
+      "estimate/trajectory.csv": "2342e9e9f85dcd7842a0c3a7023646fb30242bec10ebb2f2b7a6b7206b2d32ed",
+      "estimate/states.csv": "bdf5263fa5b17c103a55483fac3c4a75792628f68bf17cfb6fd549381761cd71",
+      "observations/association.csv": "868b0e8c611265fd31c568ad3af49367c0f46eafb9f781e345ff64fbce226dfe",
+      "dataset.json": "60dbc5fa3308f34e9c519f05dc36235a6471ca14e28acb235707616ff594cefc"
+    }
+  }
+}
