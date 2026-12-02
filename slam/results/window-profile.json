@@ -8,13 +8,13 @@
   "seed": "recorded keyframe measurements; no randomness in solver",
   "median_by_method": {
     "scalar": {
-      "solve_ms": 250.03320001997054,
-      "residual_ms": 163.69939828291535,
+      "solve_ms": 300.8298999629915,
+      "residual_ms": 198.16010049544275,
       "residual_calls": 82.0
     },
     "batch": {
-      "solve_ms": 89.83590011484921,
-      "residual_ms": 13.250099727883935,
+      "solve_ms": 103.02370018325746,
+      "residual_ms": 16.245400300249457,
       "residual_calls": 82.0
     }
   },

@@ -85,7 +85,7 @@ def run(observations, output, **options):
     for source in (observations, observations.parent):
         if (source / "INCOMPLETE").exists():
             raise ValueError(f"incomplete source recording: {source}")
-    if output.is_relative_to(observations):
+    if output.is_relative_to(observations) or observations.is_relative_to(output):
         raise ValueError("output must be separate from input observations")
     camera = read_camera(observations / "calibration.json")
     output.mkdir(parents=True, exist_ok=True)
@@ -180,6 +180,8 @@ def run(observations, output, **options):
                         ms,
                     )
                 )
+            if not elapsed:
+                raise ValueError("empty acquisition schedule")
         for stamp, anchor, local in records:
             writers["trajectory"].writerow(pose_row(stamp, anchor.pose @ local))
         for kf in tracker.keyframes:

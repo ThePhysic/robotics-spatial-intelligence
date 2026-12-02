@@ -1,6 +1,7 @@
 """Incremental metric RGB-D tracker. This module has no filesystem or reference-pose inputs."""
 
 from dataclasses import dataclass, field
+from numbers import Integral
 
 import cv2
 import numpy as np
@@ -35,6 +36,17 @@ class Tracker:
     def __init__(
         self, camera, features=1200, ba_window=3, loop=True, keyframe_distance=0.28
     ):
+        if (
+            not isinstance(features, Integral)
+            or features < 16
+            or not isinstance(ba_window, Integral)
+            or ba_window not in (0, 2, 3, 4, 5, 6)
+            or not np.isfinite(keyframe_distance)
+            or keyframe_distance <= 0
+        ):
+            raise ValueError(
+                "use at least 16 features, finite positive keyframe distance, and BA window 0 or 2–6"
+            )
         self.camera = camera
         self.extractor = cv2.ORB_create(
             nfeatures=features, fastThreshold=9, edgeThreshold=16
@@ -105,8 +117,14 @@ class Tracker:
             association = estimate(self.camera, last, frame)
             if association is not None:
                 measured = last.pose @ association.ref_from_current
-                if np.linalg.norm(measured[:3, 3] - frame.pose[:3, 3]) < 0.18:
-                    frame.ids[association.current] = last.ids[association.ref]
+                disagreement = inverse(measured) @ frame.pose
+                if np.linalg.norm(disagreement[:3, 3]) < 0.18 and Rotation.from_matrix(
+                    disagreement[:3, :3]
+                ).magnitude() < np.deg2rad(10):
+                    # Keep associations from the pose-establishing match, including recovery.
+                    known = last.ids[association.ref]
+                    fill = (known >= 0) & (frame.ids[association.current] < 0)
+                    frame.ids[association.current[fill]] = known[fill]
             pairs = correspondence(last.descriptors, frame.descriptors)
             # Reconstruct landmarks that neither registered depth image measured.
             both_missing = ~np.isfinite(last.xyz[pairs[:, 0], 2]) & ~np.isfinite(
@@ -121,9 +139,8 @@ class Tracker:
                     frame.uv[b],
                 )
                 for i, j, pt in zip(a, b, xyz):
-                    if np.isfinite(pt).all() and last.ids[i] < 0:
+                    if np.isfinite(pt).all() and last.ids[i] < 0 and frame.ids[j] < 0:
                         last.ids[i] = len(self.landmarks)
-                        last.xyz[i] = pt
                         self.landmarks.append(Landmark(last, pt.copy()))
                         frame.ids[j] = last.ids[i]
         # Enforce one observation of a landmark per view, keeping the first unique feature.
@@ -214,15 +231,19 @@ class Tracker:
 
     def update(self, stamp, gray=None, depth=None):
         """Process one acquisition; explicit empty images represent an outage."""
+        if not isinstance(stamp, Integral) or isinstance(stamp, bool):
+            raise TypeError("capture timestamp must be integer nanoseconds")
+        stamp = int(stamp)
         if self.last_timestamp is not None and stamp <= self.last_timestamp:
             raise ValueError(
                 "tracker requires unique, strictly increasing acquisition timestamps"
             )
-        self.last_timestamp = stamp
         if gray is None or depth is None:
+            self.last_timestamp = stamp
             self.last, self.lost = None, True
             return "lost", None, None
         frame = self.extract(stamp, gray, depth)
+        self.last_timestamp = stamp
         if not self.keyframes:
             if np.isfinite(frame.xyz[:, 2]).sum() < 16:
                 return "initializing", frame, None

@@ -53,6 +53,18 @@ def bundle_adjust(camera, keyframes, landmarks, cap=80):
     pose_index, point_index, features = np.array(rows).T
     uv = np.array([keyframes[k].uv[f] for k, f in zip(pose_index, features)])
     z = np.array([keyframes[k].xyz[f, 2] for k, f in zip(pose_index, features)])
+    # A disconnected camera group has its own gauge. A window without measured
+    # depths also has free scale even after fixing the oldest pose.
+    connected = {0}
+    groups = [{k for k, _ in tracks[i]} for i in supported]
+    for _ in range(len(keyframes) - 1):
+        for group in groups:
+            if connected & group:
+                connected.update(group)
+        if len(connected) == len(keyframes):
+            break
+    if len(connected) != len(keyframes) or not np.isfinite(z).any():
+        return None
     poses = np.array([encode_pose(inverse(f.pose)) for f in keyframes])
     points = np.array([landmarks[i].position() for i in supported])
     pose_size = 6 * (len(poses) - 1)

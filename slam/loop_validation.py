@@ -7,17 +7,18 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from evaluation.data import read_csv
+from evaluation.data import read_csv, require_finalized
 from evaluation.trajectory import poses
 
 
 def evaluate(session, estimate):
+    require_finalized(session, session / "reference", estimate)
     ref = poses(session / "reference" / "trajectory.csv")
     kfs = sorted(poses(estimate / "keyframes.csv"))
     loops = read_csv(estimate / "loops.csv")
     # For this controlled indoor route, define close revisits independently from retrieval.
     # Distinct eligibility depends on returning after an excursion, not simple covisibility.
-    opportunities = set()
+    opportunities = {}
     for i, t in enumerate(kfs):
         for j, prev in enumerate(kfs[: max(0, i - 4)]):
             if t - prev < 4_000_000_000:
@@ -31,8 +32,7 @@ def evaluate(session, estimate):
                     for s in kfs[j + 1 : i]
                 )
             ):
-                opportunities.add(t)
-                break
+                opportunities.setdefault(t, set()).add(prev)
     accurate, covered = 0, set()
     errors = []
     for row in loops:
@@ -48,7 +48,8 @@ def evaluate(session, estimate):
         angle = np.rad2deg(Rotation.from_matrix(err[:3, :3]).magnitude())
         if translation < 0.2 and angle < 5:
             accurate += 1
-            covered.add(t)
+            if prev in opportunities.get(t, ()):
+                covered.add(t)
         errors.append(
             {
                 "capture_ns": t,
@@ -62,8 +63,8 @@ def evaluate(session, estimate):
         "accurate": accurate,
         "precision": accurate / len(loops) if loops else None,
         "revisit_keyframes": len(opportunities),
-        "covered_revisit_keyframes": len(opportunities & covered),
-        "revisit_keyframe_recall": len(opportunities & covered) / len(opportunities)
+        "covered_revisit_keyframes": len(covered),
+        "revisit_keyframe_recall": len(covered) / len(opportunities)
         if opportunities
         else None,
         "errors": errors,

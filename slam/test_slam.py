@@ -5,11 +5,13 @@ import cv2
 import numpy as np
 import pytest
 
+from .experiments import alternate_inputs
 from .geometry import Camera, decode_pose, estimate, inverse, transform, triangulate
-from .io import image_path, run
+from .io import HEADERS, image_path, pose_row, run
+from .loop_validation import evaluate
 from .map import FrozenMap
 from .optimization import Edge, bundle_adjust, relax_graph
-from .tracker import Frame, Landmark
+from .tracker import Frame, Landmark, Tracker
 
 CAM = Camera(320, 240, 220.0, 221.0, 159.5, 119.5, 1000.0)
 
@@ -124,3 +126,146 @@ def test_recorded_revisit_with_interruption(tmp_path):
         run(folder, dst)
     with pytest.raises(ValueError):
         image_path(folder, "../reference/trajectory.csv")
+
+
+def test_registration_preserves_measured_depth_and_established_associations():
+    points, desc = scene()
+    a = synthetic_view(points, np.eye(4), desc)
+    b = synthetic_view(points, decode_pose([0, 0, 0, 0.25, 0, 0]), desc)
+    tracker = Tracker(CAM)
+    # Preserve mapped features from an earlier tracking reference with and without depth.
+    tracker.landmarks = [Landmark(b, b.xyz[j].copy()) for j in (1, 50)]
+    a.ids[:] = b.ids[:] = -1
+    a.xyz[1:50] = np.nan
+    b.xyz[1:50] = np.nan
+    b.ids[1] = 0
+    b.ids[50] = 1
+    tracker.register(b, a)
+    assert b.ids[1] == 0 and b.ids[50] == 1 and a.ids[1] == -1
+    assert np.isnan(a.xyz[1:50]).all() and np.isnan(b.xyz[1:50]).all()
+    assert np.all(a.ids[2:50] >= 0)
+    np.testing.assert_array_equal(a.ids[2:50], b.ids[2:50])
+    for j in range(2, 50):
+        np.testing.assert_allclose(
+            tracker.landmarks[a.ids[j]].position(), points[j], atol=1e-9
+        )
+
+
+def test_bundle_adjustment_requires_scale_and_an_observed_anchor():
+    points, desc = scene()
+    a = synthetic_view(points, np.eye(4), desc)
+    b = synthetic_view(points, decode_pose([0, 0, 0, 0.25, 0, 0]), desc)
+    landmarks = [Landmark(a, point.copy()) for point in points]
+    anchor = synthetic_view(points, np.eye(4), desc)
+    anchor.ids[:] = -1
+    assert bundle_adjust(CAM, [anchor, a, b], landmarks) is None
+    a.xyz[:] = b.xyz[:] = np.nan
+    assert bundle_adjust(CAM, [a, b], landmarks) is None
+
+
+def test_keyframe_registration_rejects_rotational_disagreement():
+    points, desc = scene()
+    a = synthetic_view(points, np.eye(4), desc)
+    b = synthetic_view(points, decode_pose([0, 0, 0, 0.25, 0, 0]), desc)
+    tracker = Tracker(CAM)
+    tracker.landmarks = [Landmark(a, point.copy()) for point in points]
+    b.ids[:] = -1
+    # The image supports a pure translation, but the accepted recovery pose faces elsewhere.
+    b.pose = decode_pose([0, 0, 0.7, 0.25, 0, 0])
+    tracker.register(b, a)
+    assert np.all(b.ids >= len(points))
+
+
+def test_invalid_input_can_be_corrected_at_same_timestamp():
+    tracker = Tracker(CAM)
+    bad = np.empty((2, 2), np.uint8)
+    with pytest.raises(ValueError, match="gray image"):
+        tracker.update(42, bad, bad)
+    with pytest.raises(TypeError, match="integer nanoseconds"):
+        tracker.update(float("nan"))
+    assert tracker.update(42)[0] == "lost"
+    with pytest.raises(ValueError, match="strictly increasing"):
+        tracker.update(42)
+    with pytest.raises(ValueError, match="pixel counts"):
+        Camera(**{**CAM.__dict__, "width": float("nan")})
+    with pytest.raises(ValueError, match="keyframe distance"):
+        Tracker(CAM, keyframe_distance=float("nan"))
+
+
+def test_saved_map_validates_pose_and_completion(tmp_path):
+    points, desc = scene()
+    frame = synthetic_view(points, np.eye(4), desc)
+    fields = {f"0_{k}": v for k, v in vars(frame).items()}
+    path = tmp_path / "map.npz"
+    fields["0_pose"][0, 0] = -1
+    np.savez(path, schema=1, keyframes=1, intrinsics=CAM.matrix, **fields)
+    with pytest.raises(ValueError, match="invalid keyframe"):
+        FrozenMap(path, CAM)
+    (tmp_path / "INCOMPLETE").touch()
+    with pytest.raises(ValueError, match="incomplete"):
+        FrozenMap(path, CAM)
+
+
+def test_loop_recall_requires_the_matched_reference_to_be_a_close_revisit(tmp_path):
+    session, estimate_dir = tmp_path / "session", tmp_path / "estimate"
+    reference = session / "reference"
+    reference.mkdir(parents=True)
+    estimate_dir.mkdir()
+    seconds = 1_000_000_000
+    xs = [0.0, 2.0, 3.0, 2.0, 1.0, 0.2]
+    trajectory = [
+        pose_row(i * seconds, decode_pose([0, 0, 0, x, 0, 0])) for i, x in enumerate(xs)
+    ]
+
+    def write(path, header, rows):
+        with path.open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(header)
+            writer.writerows(rows)
+
+    write(reference / "trajectory.csv", HEADERS["trajectory"], trajectory)
+    write(estimate_dir / "keyframes.csv", HEADERS["keyframes"], trajectory)
+    # Both relative poses are accurate. Only the match against time zero is a close revisit.
+    for matched, expected_recall in [(1, 0.0), (0, 1.0)]:
+        row = (
+            5 * seconds,
+            matched * seconds,
+            22,
+            0,
+            0,
+            xs[5] - xs[matched],
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+        )
+        write(estimate_dir / "loops.csv", HEADERS["loops"], [row])
+        report = evaluate(session, estimate_dir)
+        assert report["precision"] == 1 and report["revisit_keyframes"] == 1
+        assert report["revisit_keyframe_recall"] == expected_recall
+
+
+def test_fault_window_handles_identical_input_paths_at_different_times(tmp_path):
+    source = tmp_path / "observations"
+    source.mkdir()
+    (source / "calibration.json").write_text(json.dumps(CAM.__dict__))
+    raw = np.full((CAM.height, CAM.width), 200, dtype=np.uint8)
+    assert cv2.imwrite(str(source / "rgb.png"), raw)
+    assert cv2.imwrite(str(source / "depth.png"), raw.astype(np.uint16))
+    (source / "frames.csv").write_text(
+        "capture_ns,delivery_ns,rgb,depth\n0,0,rgb.png,depth.png\n"
+        "7000000000,7000000000,rgb.png,depth.png\n"
+    )
+    destination = tmp_path / "blurred"
+    alternate_inputs(source, destination, "lighting_and_blur")
+    with (destination / "frames.csv").open() as stream:
+        before, during = list(csv.DictReader(stream))
+    assert before["depth"] == during["depth"]
+    for row, expected in [(before, 200), (during, 70)]:
+        pixels = cv2.imread(str(destination / row["rgb"]), cv2.IMREAD_GRAYSCALE)
+        np.testing.assert_array_equal(pixels, np.full_like(raw, expected))
+    with pytest.raises(ValueError, match="separate"):
+        run(source, tmp_path)
+    assert not (tmp_path / "INCOMPLETE").exists()

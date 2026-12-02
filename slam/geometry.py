@@ -1,6 +1,7 @@
 """Calibrated pinhole geometry in right/down/forward optical coordinates."""
 
 from dataclasses import dataclass
+from numbers import Integral
 
 import cv2
 import numpy as np
@@ -18,6 +19,11 @@ class Camera:
     depth_scale: float
 
     def __post_init__(self):
+        if any(
+            not isinstance(size, Integral) or isinstance(size, bool)
+            for size in (self.width, self.height)
+        ):
+            raise ValueError("camera width and height must be integer pixel counts")
         if not np.isfinite(
             [self.fx, self.fy, self.cx, self.cy, self.depth_scale]
         ).all():

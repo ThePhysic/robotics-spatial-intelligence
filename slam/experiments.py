@@ -1,6 +1,7 @@
 """Controlled estimator ablations on a recorded simulator run; ground truth is evaluation-only."""
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ import numpy as np
 import scipy
 from scipy.spatial.transform import Rotation
 
-from evaluation.data import read_csv
+from evaluation.data import read_csv, require_finalized
 from evaluation.trajectory import poses, score
 
 from .io import run
@@ -46,23 +47,31 @@ def alternate_inputs(source, dst, name):
         for field in ("fx", "fy"):
             cal[field] *= 1.1
     (dst / "calibration.json").write_text(json.dumps(cal))
-    shutil.copyfile(source / "frames.csv", dst / "frames.csv")
-    for row in read_csv(source / "frames.csv"):
+    rows = read_csv(source / "frames.csv")
+    if not rows:
+        raise ValueError("empty acquisition schedule")
+    for row in rows:
         for field in ("rgb", "depth"):
             if not row[field]:
                 continue
             p = (source / row[field]).resolve()
             if not p.is_relative_to(source.resolve()):
                 raise ValueError("path escapes source")
-            dest = dst / p.relative_to(source.resolve())
-            if dest.exists():
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if (
+            degrade = (
                 name == "lighting_and_blur"
                 and field == "rgb"
                 and 7_000_000_000 <= int(row["capture_ns"]) < 13_000_000_000
-            ):
+            )
+            # The same file may be acquired inside and outside the fault window.
+            relative = Path("degraded" if degrade else "original") / p.relative_to(
+                source.resolve()
+            )
+            row[field] = relative.as_posix()
+            dest = dst / relative
+            if dest.exists():
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if degrade:
                 # Fixed horizontal exposure kernel and brightness attenuation over a six-second turn.
                 rgb = cv2.imread(str(p))
                 kernel = np.zeros((9, 9), np.float32)
@@ -74,6 +83,10 @@ def alternate_inputs(source, dst, name):
                     raise OSError(dest)
             else:
                 link(p, dest)
+    with (dst / "frames.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def loop_scores(session, estimate):
@@ -98,6 +111,7 @@ def loop_scores(session, estimate):
 
 
 def experiment(session, output, variants):
+    require_finalized(session, session / "observations", session / "reference")
     output.mkdir(parents=True, exist_ok=True)
     metadata = {
         "scenario_sha256": sha(session / "scenario.cfg"),
