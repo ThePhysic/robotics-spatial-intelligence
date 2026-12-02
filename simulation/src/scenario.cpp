@@ -8,6 +8,7 @@
 
 namespace p4 {
 namespace {
+constexpr Time max_milliseconds = 86'400'000;
 std::string trim(std::string s) {
   const auto start = s.find_first_not_of(" \t\r\n");
   if (start == s.npos)
@@ -62,7 +63,7 @@ Scenario Scenario::read(const std::filesystem::path &file) {
       throw std::runtime_error("duplicate setting: " + key);
     if (times.contains(key)) {
       auto value = number<Time>(val);
-      if (value < 0 || value > 86'400'000)
+      if (value < 0 || value > max_milliseconds)
         throw std::runtime_error("invalid milliseconds: " + val);
       s.*times.at(key) = value * ms;
     } else if (scalars.contains(key))
@@ -88,6 +89,15 @@ Scenario Scenario::read(const std::filesystem::path &file) {
   return s;
 }
 void Scenario::validate() const {
+  for (Time t : {duration, step, camera, imu, delay, jitter, fault_start,
+                 fault_duration})
+    if (t < 0 || t > max_milliseconds * ms || t % ms != 0)
+      throw std::runtime_error("scenario times must be representable in "
+                               "nonnegative whole milliseconds up to one day");
+  for (double value : {focal, radius, speed, slip, motor_tau, light, noise,
+                       imu_noise, room_scale, mount_height})
+    if (!std::isfinite(value))
+      throw std::runtime_error("nonfinite scenario parameter");
   if (version != 1 || step <= 0 || duration <= 0 || step > 100 * ms ||
       duration % step || camera <= 0 || imu <= 0 || camera % step ||
       imu % step || width < 16 || height < 16 || width > 4096 ||

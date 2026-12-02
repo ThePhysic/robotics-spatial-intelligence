@@ -21,6 +21,8 @@ python3 simulation/experiments.py build/sim/p4-sim
 
 ## Coordinates and dynamics
 
+Scenario times use whole milliseconds from zero through one day in both the native API and serialized configuration. Sensor periods and run duration must align with the physics step. The scheduler records individual events in nanoseconds.
+
 World axes are right-handed with z up. Body axes are x forward, y left, z up. The camera uses x right, y down, z forward. A default ground camera sits 0.65 metres above the floor over the body center. Each reference record gives the translation in metres and the unit quaternion (x,y,z,w) of the transform from the camera optical frame into world coordinates. Fixed extrinsics have optical basis columns `(-body_y, -body_z, body_x)`. IMU observations use body axes at the center of mass. Time zero is the scenario start.
 
 The ground model constrains the chassis to planar motion. Motor commands map to wheel speeds using a 0.32 m track and 0.065 m wheel radius. Each wheel's target speed is clamped to 25 rad/s. The first-order actuator update uses the exact exponential response at the selected fixed step. Wheel speeds yield chassis speed and yaw rate, both scaled by the retained traction fraction. Bullet resolves chassis collisions against static geometry and the moving obstacle. This reduced model assumes a flat floor and a prescribed traction loss. Individual tire contact patches, drivetrain compliance, and wheel suspension are outside its fidelity envelope.

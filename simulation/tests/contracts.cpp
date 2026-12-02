@@ -3,6 +3,7 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 using namespace p4;
@@ -10,6 +11,31 @@ namespace {
 void require(bool pass, const char *what) {
   if (!pass)
     throw std::runtime_error(what);
+}
+void test_native_inputs() {
+  auto rejects = [](auto action) {
+    try {
+      action();
+    } catch (const std::runtime_error &) {
+      return true;
+    } catch (const std::invalid_argument &) {
+      return true;
+    }
+    return false;
+  };
+  Scenario c;
+  c.jitter = -1;
+  require(rejects([&] { c.validate(); }), "negative jitter");
+  c.jitter = ms + 1;
+  require(rejects([&] { c.validate(); }), "sub-millisecond replay truncation");
+  c.jitter = std::numeric_limits<Time>::max();
+  require(rejects([&] { c.validate(); }), "time overflow");
+  c.jitter = 0;
+  c.focal = std::numeric_limits<double>::quiet_NaN();
+  require(rejects([&] { Physics bad(c); }), "nonfinite native configuration");
+  Physics physics(Scenario{});
+  require(rejects([&] { physics.step({}, {}, 0.01, c.focal); }),
+          "nonfinite obstacle time");
 }
 double displacement(double dt, double slip = 0) {
   Scenario c;
@@ -81,6 +107,7 @@ void test_device_port() {
 } // namespace
 int main() {
   try {
+    test_native_inputs();
     double expected = 0.5 * (1 - 0.08 * (1 - std::exp(-1 / 0.08)));
     auto coarse = displacement(0.02), fine = displacement(0.005);
     require(std::abs(fine - expected) < 0.002 &&

@@ -43,6 +43,7 @@ struct Physics::Impl {
     return bodies.back().get();
   }
   explicit Impl(const Scenario &c) : config(c) {
+    config.validate();
     world.setGravity({0, 0, -gravity});
     world.getSolverInfo().m_numIterations = 12;
     auto add = [&](Box b) {
@@ -91,7 +92,8 @@ Imu Physics::ideal_imu() const {
 void Physics::step(Drive drive, Flight flight, double dt, double next_time) {
   if (!std::isfinite(drive.linear) || !std::isfinite(drive.angular) ||
       !std::isfinite(flight.thrust_n) ||
-      !std::isfinite(flight.body_torque.length2()) || !(dt > 0 && dt <= 0.1))
+      !std::isfinite(flight.body_torque.length2()) || !(dt > 0 && dt <= 0.1) ||
+      !std::isfinite(next_time) || next_time < 0)
     throw std::invalid_argument(
         "nonfinite control or invalid physics interval");
   auto &w = *impl;
