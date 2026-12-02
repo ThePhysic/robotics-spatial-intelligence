@@ -213,14 +213,46 @@ impl Reader {
         Ok(out)
     }
     pub fn first_common(&self, left: &str, right: &str) -> Result<Option<i64>> {
-        let mut stmt=self.db.prepare_cached("SELECT a.capture_ns FROM samples a WHERE a.entity=(SELECT id FROM entities WHERE path=?1) AND a.missing=0 AND EXISTS (SELECT 1 FROM samples b WHERE b.entity=(SELECT id FROM entities WHERE path=?2) AND b.capture_ns=a.capture_ns AND b.missing=0) ORDER BY a.capture_ns,a.seq LIMIT 1")?;
+        Ok(self
+            .first_bracket(left, right, i64::MAX, 0)?
+            .map(|(t, _, _)| t))
+    }
+    /// First available estimate with valid reference observations on both sides.
+    /// Match the latest-at rule when a producer revises an acquisition timestamp.
+    pub fn first_bracket(
+        &self,
+        left: &str,
+        right: &str,
+        end: i64,
+        gap: i64,
+    ) -> Result<Option<(i64, i64, i64)>> {
+        let mut stmt = self.db.prepare_cached(
+            "WITH ref(id) AS (SELECT id FROM entities WHERE path=?2)
+             SELECT a.capture_ns, b.capture_ns, c.capture_ns FROM samples a
+             JOIN samples b ON b.seq=(SELECT seq FROM samples WHERE entity=(SELECT id FROM ref) AND capture_ns<=a.capture_ns ORDER BY capture_ns DESC,seq DESC LIMIT 1)
+             JOIN samples c ON c.seq=(SELECT max(seq) FROM samples WHERE entity=(SELECT id FROM ref) AND capture_ns=(SELECT min(capture_ns) FROM samples WHERE entity=(SELECT id FROM ref) AND capture_ns>=a.capture_ns))
+             WHERE a.entity=(SELECT id FROM entities WHERE path=?1)
+             AND a.capture_ns BETWEEN (SELECT min(capture_ns) FROM samples WHERE entity=(SELECT id FROM ref)) AND ?3
+             AND a.seq=(SELECT max(seq) FROM samples WHERE entity=a.entity AND capture_ns=a.capture_ns)
+             AND a.missing=0 AND b.missing=0 AND c.missing=0 AND c.capture_ns-b.capture_ns<=?4
+             ORDER BY a.capture_ns,a.seq LIMIT 1")?;
         Ok(stmt
-            .query_row(params![left, right], |r| r.get(0))
+            .query_row(params![left, right, end, gap], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
             .optional()?)
+    }
+    pub fn missing_between(&self, path: &str, start: i64, end: i64) -> Result<bool> {
+        Ok(self.db.prepare_cached("SELECT EXISTS(SELECT 1 FROM samples WHERE entity=(SELECT id FROM entities WHERE path=?1) AND capture_ns>?2 AND capture_ns<?3 AND missing=1)")?
+            .query_row(params![path,start,end], |r| r.get(0))?)
     }
     pub fn latest(&self, path: &str, time: i64) -> Result<Option<Header>> {
         let mut stmt=self.db.prepare_cached("SELECT seq,capture_ns,delivery_ns,missing,nbytes FROM samples WHERE entity=(SELECT id FROM entities WHERE path=?1) AND capture_ns<=?2 ORDER BY capture_ns DESC,seq DESC LIMIT 1")?;
         Ok(stmt.query_row(params![path, time], header).optional()?)
+    }
+    pub fn by_seq(&self, path: &str, seq: i64) -> Result<Option<Header>> {
+        let mut stmt = self.db.prepare_cached("SELECT seq,capture_ns,delivery_ns,missing,nbytes FROM samples WHERE seq=?2 AND entity=(SELECT id FROM entities WHERE path=?1)")?;
+        Ok(stmt.query_row(params![path, seq], header).optional()?)
     }
     pub fn range(&self, path: &str, start: i64, end: i64, limit: usize) -> Result<Vec<Header>> {
         ensure!(limit <= 65536, "limit exceeds 65536");

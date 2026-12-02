@@ -84,9 +84,9 @@ impl App {
                 egui.request_repaint();
             }
         });
-        let (lo, hi) = read.bounds().ok().flatten().unwrap_or((0, 0));
-        let complete = read.complete().unwrap_or(false);
-        let revision = read.revision().unwrap_or_default();
+        let ((lo, hi), complete, revision) = read
+            .consistent(|r| Ok((r.bounds()?.unwrap_or((0, 0)), r.complete()?, r.revision()?)))
+            .unwrap_or_default();
         let catalog = read.entities().unwrap_or_default();
         Self {
             read,
@@ -131,21 +131,24 @@ impl App {
     fn advance(&mut self, ctx: &egui::Context) {
         let now = Instant::now();
         if self.refresh.elapsed() > Duration::from_millis(500) && !self.complete {
-            if let Ok(Some((lo, hi))) = self.read.bounds() {
-                self.lo = lo;
-                self.hi = hi;
-                if self.follow {
-                    self.t = hi;
+            if let Ok((bounds, complete, version)) = self
+                .read
+                .consistent(|r| Ok((r.bounds()?, r.complete()?, r.revision()?)))
+            {
+                if let Some((lo, hi)) = bounds {
+                    self.lo = lo;
+                    self.hi = hi;
+                    if self.follow {
+                        self.t = hi;
+                    }
                 }
-            }
-            if let Ok(version) = self.read.revision() {
+                self.complete = complete;
                 if version != self.revision {
                     self.revision = version;
                     self.last = None;
                     self.catalog = self.read.entities().unwrap_or_default();
                 }
             }
-            self.complete = self.read.complete().unwrap_or(false);
             self.refresh = now;
         }
         if self.playing {
@@ -207,24 +210,20 @@ fn graph(ui: &mut egui::Ui, title: &str, v: &[(i64, f32)], col: Color32) {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 55.), egui::Sense::hover());
     ui.painter()
         .rect_filled(rect, 3., Color32::from_rgb(19, 26, 34));
-    if v.len() < 2 {
+    if v.is_empty() {
         return;
     }
     let lo = v.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
     let hi = v.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
     let t0 = v[0].0;
     let duration = (v.last().unwrap().0 as i128 - t0 as i128).max(1) as f32;
-    let pts = v
-        .iter()
-        .map(|(t, y)| {
-            Pos2::new(
-                rect.left() + rect.width() * (*t as i128 - t0 as i128) as f32 / duration,
-                rect.bottom() - 3. - (rect.height() - 6.) * (y - lo) / (hi - lo).max(0.001),
-            )
-        })
-        .collect();
-    ui.painter()
-        .add(egui::Shape::line(pts, Stroke::new(1.5_f32, col)));
+    for (t, y) in v {
+        let point = Pos2::new(
+            rect.left() + rect.width() * (*t as i128 - t0 as i128) as f32 / duration,
+            rect.bottom() - 3. - (rect.height() - 6.) * (y - lo) / (hi - lo).max(0.001),
+        );
+        ui.painter().circle_filled(point, 1.5, col);
+    }
     ui.small(format!("{lo:.2} … {hi:.2}"));
 }
 impl eframe::App for App {
@@ -261,10 +260,9 @@ impl eframe::App for App {
                     .add(egui::Slider::new(&mut ss, 0.0..=span.max(0.)).suffix(" s"))
                     .changed()
                 {
-                    self.t = self
-                        .lo
-                        .saturating_add((ss * 1e9).round() as i64)
-                        .min(self.hi);
+                    self.t = (self.lo as i128 + (ss * 1e9).round() as i128)
+                        .clamp(self.lo as i128, self.hi as i128)
+                        as i64;
                     self.follow = false;
                     self.playing = false;
                 }
@@ -473,7 +471,7 @@ impl eframe::App for App {
                     ui.colored_label(Color32::from_rgb(213, 120, 244), "Keyframes");
                 });
                 cols[1].small("Drag to orbit · Scroll to zoom · Click a point to inspect");
-                cols[1].small("Reference aligned to map at first common camera timestamp");
+                cols[1].small("Reference aligned at the first associated camera pose");
                 if let Some(p) = self.selected {
                     if cols[1].button("Center selected point").clicked() {
                         self.orbit.target = glam::Vec3::from(p);

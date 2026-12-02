@@ -27,19 +27,24 @@ fn content(db: &Reader, target: &str) -> Result<(&'static str, Vec<u8>)> {
             )?,
         ));
     }
-    let (route, t) = target.split_once("?t=").context("expected a timestamp")?;
-    let t = t.parse::<i64>()?;
+    let (route, query) = target.split_once('?').context("expected a query")?;
+    let (key, value) = query.split_once('=').context("expected a query value")?;
+    let t = value.parse::<i64>()?;
     match route {
         "/image" => {
-            let h = db
-                .latest("camera/rgb", t)?
-                .filter(|v| !v.missing)
-                .context("image missing")?;
+            let h = match key {
+                "t" => db.latest("camera/rgb", t)?,
+                "seq" => db.by_seq("camera/rgb", t)?,
+                _ => anyhow::bail!("unknown image query"),
+            }
+            .filter(|v| !v.missing)
+            .context("image missing")?;
             let mut bytes = Cursor::new(Vec::new());
             image(db, h, false)?.write_to(&mut bytes, image::ImageFormat::Png)?;
             Ok(("image/png", bytes.into_inner()))
         }
         "/state" => {
+            ensure!(key == "t", "expected timestamp");
             let lo = db.bounds()?.map_or(t, |v| v.0);
             let frame = db.latest("camera/rgb", t)?;
             let mut trajectory = Vec::new();
@@ -52,7 +57,7 @@ fn content(db: &Reader, target: &str) -> Result<(&'static str, Vec<u8>)> {
             Ok((
                 "application/json",
                 serde_json::to_vec(
-                    &json!({"capture":frame.map(|v|v.capture_ns.to_string()),"missing":frame.is_none_or(|v|v.missing),"state":db.json("slam/state",t)?,"marker":db.json("diagnostics/markers",t)?,"trajectory":trajectory}),
+                    &json!({"capture":frame.map(|v|v.capture_ns.to_string()),"image_seq":frame.map(|v|v.seq.to_string()),"missing":frame.is_none_or(|v|v.missing),"state":db.json("slam/state",t)?,"marker":db.json("diagnostics/markers",t)?,"trajectory":trajectory}),
                 )?,
             ))
         }
@@ -89,4 +94,51 @@ pub fn serve(path: &Path, port: u16) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{sdk::Observation, store::Writer};
+
+    #[test]
+    fn browser_keeps_exact_exposure_while_a_live_writer_revises_it() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("live.p4db");
+        let t = 1_614_323_001_000_000_001;
+        let mut writer = Writer::create(&path)?;
+        writer.log(
+            "camera/rgb",
+            "camera",
+            t,
+            t,
+            Observation::Rgb(b"P6\n1 1\n255\n\xff\0\0"),
+        )?;
+        writer.flush()?;
+        let r = Reader::open(&path)?;
+        let state: Value = serde_json::from_slice(&content(&r, &format!("/state?t={t}"))?.1)?;
+        assert_eq!(state["capture"], t.to_string());
+        writer.log(
+            "camera/rgb",
+            "camera",
+            t,
+            t + 1,
+            Observation::Missing(crate::store::Kind::Color),
+        )?;
+        writer.flush()?;
+        assert!(content(&r, &format!("/image?t={t}")).is_err());
+        let bytes = content(
+            &r,
+            &format!("/image?seq={}", state["image_seq"].as_str().unwrap()),
+        )?
+        .1;
+        assert_eq!(
+            ::image::load_from_memory(&bytes)?
+                .to_rgb8()
+                .get_pixel(0, 0)
+                .0,
+            [255, 0, 0]
+        );
+        Ok(())
+    }
 }

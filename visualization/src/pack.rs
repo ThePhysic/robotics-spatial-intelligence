@@ -54,6 +54,65 @@ fn register(w: &Writer, path: &str, kind: Kind, frame: &str) -> Result<i64> {
         frame: frame.into(),
     })
 }
+
+/// Both adapters write a sidecar row for each successfully associated depth image,
+/// in frame-manifest order. Consume it in lockstep without retaining a session in memory.
+struct PairTimes {
+    records: csv::StringRecordsIntoIter<fs::File>,
+    columns: StringRecord,
+    ros: bool,
+}
+impl PairTimes {
+    fn open(obs: &Path) -> Result<Option<Self>> {
+        let public = obs.join("association.csv");
+        let live = obs.join("timing.csv");
+        let ros = live.try_exists()?;
+        ensure!(
+            !(ros && public.try_exists()?),
+            "ambiguous depth timing sources"
+        );
+        let path = if ros { live } else { public };
+        if !path.try_exists()? {
+            return Ok(None);
+        }
+        let mut input = csv::Reader::from_path(path)?;
+        let columns = input.headers()?.clone();
+        Ok(Some(Self {
+            records: input.into_records(),
+            columns,
+            ros,
+        }))
+    }
+    fn next(&mut self, rgb: i64, delivery: i64) -> Result<(i64, i64)> {
+        let data = self.records.next().context("missing depth timing row")??;
+        let row = Row {
+            names: &self.columns,
+            data: &data,
+        };
+        let (color, depth, offset) = if self.ros {
+            ensure!(
+                row.time("pair_receipt_ns")? == delivery,
+                "inconsistent ROS receipt time"
+            );
+            ("rgb_capture_ns", "depth_capture_ns", "pair_offset_ns")
+        } else {
+            ("capture_ns", "depth_ns", "offset_ns")
+        };
+        let depth = row.time(depth)?;
+        ensure!(
+            row.time(color)? == rgb && depth.checked_sub(rgb) == Some(row.time(offset)?),
+            "inconsistent depth association"
+        );
+        if self.ros {
+            ensure!(
+                delivery >= rgb.max(depth),
+                "pair received before acquisition"
+            );
+        }
+        // Public datasets record exposures, not device receipt. Legacy imports used RGB time.
+        Ok((depth, delivery.max(rgb).max(depth)))
+    }
+}
 fn append(w: &mut Writer, id: i64, t: i64, v: Value) -> Result<()> {
     w.append(id, t, t, Some(&serde_json::to_vec(&v)?))
 }
@@ -90,38 +149,93 @@ fn check_source_finalized(root: &Path) -> Result<()> {
 pub fn pack(root: &Path, out: &Path) -> Result<()> {
     check_source_finalized(root)?;
     let obs = root.join("observations").canonicalize()?;
+    let mut times = PairTimes::open(&obs)?;
+    let session = obs.join("session.json");
+    let meta: Value = if session.try_exists()? {
+        serde_json::from_reader(fs::File::open(session)?)?
+    } else {
+        Value::Null
+    };
+    let optical = match meta.get("optical_frame") {
+        Some(frame) => frame
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .context("invalid optical_frame")?,
+        None => "camera_optical",
+    };
     let mut w = Writer::create(out)?;
-    let rgb = register(&w, "camera/rgb", Kind::Color, "camera_optical")?;
-    let depth = register(&w, "camera/depth", Kind::Depth, "camera_optical")?;
+    let rgb = register(&w, "camera/rgb", Kind::Color, optical)?;
+    let depth = register(&w, "camera/depth", Kind::Depth, optical)?;
+    let pair = times
+        .as_ref()
+        .map(|_| register(&w, "camera/pair", Kind::Event, optical))
+        .transpose()?;
     let mut first = i64::MAX;
     let mut last = i64::MIN;
     rows(obs.join("frames.csv"), false, |r| {
         let t = r.time("capture_ns")?;
         let d = r.time("delivery_ns")?;
-        for (id, col) in [(rgb, "rgb"), (depth, "depth")] {
-            w.append(id, t, d, image_bytes(&obs, r.get(col)?)?.as_deref())?;
-        }
-        first = first.min(t);
+        let depth_file = r.get("depth")?;
+        let (depth_t, available) = match (&mut times, pair) {
+            (Some(sidecar), Some(id)) if !depth_file.is_empty() => {
+                let (depth_t, available) = sidecar.next(t, d)?;
+                w.append(id, t, available, Some(&serde_json::to_vec(&json!({
+                    "kind":"depth association","detail":format!("Depth acquired at {depth_t} ns"),
+                    "rgb_capture_ns":t,"depth_capture_ns":depth_t
+                }))?))?;
+                (depth_t, available)
+            }
+            _ => (t, d),
+        };
+        w.append(
+            rgb,
+            t,
+            available,
+            image_bytes(&obs, r.get("rgb")?)?.as_deref(),
+        )?;
+        w.append(
+            depth,
+            depth_t,
+            available,
+            image_bytes(&obs, depth_file)?.as_deref(),
+        )?;
+        first = first.min(t).min(depth_t);
         last = last.max(t);
         Ok(())
     })?;
+    ensure!(
+        times.as_mut().is_none_or(|s| s.records.next().is_none()),
+        "unmatched depth timing row"
+    );
     ensure!(first <= last, "session has no camera frames");
-    let cal = register(
-        &w,
-        "camera/calibration",
-        Kind::Calibration,
-        "camera_optical",
-    )?;
+    let cal = register(&w, "camera/calibration", Kind::Calibration, optical)?;
     append(
         &mut w,
         cal,
         first,
         serde_json::from_slice(&fs::read(obs.join("calibration.json"))?)?,
     )?;
-    let imu = register(&w, "robot/imu", Kind::Vector, "imu")?;
+    let mut imu = None;
     rows(obs.join("imu.csv"), true, |r| {
+        let frame = if r.names.iter().any(|s| s == "frame_id") {
+            r.get("frame_id")?
+        } else {
+            "imu"
+        };
+        ensure!(!frame.is_empty(), "empty IMU frame");
+        let (id, registered_frame) = match &imu {
+            Some(entry) => entry,
+            None => imu.insert((
+                register(&w, "robot/imu", Kind::Vector, frame)?,
+                frame.to_owned(),
+            )),
+        };
+        ensure!(
+            registered_frame == frame,
+            "IMU frame changed within recording"
+        );
         w.append(
-            imu,
+            *id,
             r.time("capture_ns")?,
             r.time("delivery_ns")?,
             Some(&serde_json::to_vec(
@@ -129,8 +243,17 @@ pub fn pack(root: &Path, out: &Path) -> Result<()> {
             )?),
         )
     })?;
+    let dataset = root.join("dataset.json");
+    let marker_reference = dataset.try_exists()?
+        && serde_json::from_reader::<_, Value>(fs::File::open(dataset)?)?["family"] == "bonn";
+    let reference = if marker_reference {
+        "reference/marker_pose"
+    } else {
+        "reference/pose"
+    };
+    let mut estimate_ids = Vec::new();
     for (file, entity, frame) in [
-        ("reference/trajectory.csv", "reference/pose", "world"),
+        ("reference/trajectory.csv", reference, "world"),
         ("estimate/trajectory.csv", "slam/pose", "map"),
         ("estimate/online.csv", "slam/online", "map"),
         ("estimate/keyframes.csv", "slam/keyframe", "map"),
@@ -139,6 +262,9 @@ pub fn pack(root: &Path, out: &Path) -> Result<()> {
             continue;
         }
         let id = register(&w, entity, Kind::Pose, frame)?;
+        if matches!(entity, "slam/online" | "slam/pose") {
+            estimate_ids.push(id);
+        }
         rows(root.join(file), false, |r| {
             append(
                 &mut w,
@@ -149,10 +275,20 @@ pub fn pack(root: &Path, out: &Path) -> Result<()> {
         })?;
     }
     let state = register(&w, "slam/state", Kind::State, "")?;
+    let tracks = register(&w, "slam/tracks", Kind::Tracks, optical)?;
     let markers = register(&w, "diagnostics/markers", Kind::Event, "")?;
     let mut previous_state = String::new();
     rows(root.join("estimate/states.csv"), true, |r| {
         let current = r.get("state")?;
+        let t = r.time("capture_ns")?;
+        if !matches!(current, "tracking" | "degraded" | "relocalized") {
+            for id in &estimate_ids {
+                w.append(*id, t, t, None)?;
+            }
+            w.append(tracks, t, t, None)?;
+        } else if r.time("matches")? == 0 {
+            w.append(tracks, t, t, None)?;
+        }
         if current != previous_state {
             append(
                 &mut w,
@@ -213,7 +349,6 @@ pub fn pack(root: &Path, out: &Path) -> Result<()> {
             json!({"matched_ns":matched,"inliers":r.time("inliers")?,"reprojection_px":r.num("reprojection_px")?}),
         )
     })?;
-    let tracks = register(&w, "slam/tracks", Kind::Tracks, "camera_optical")?;
     let mut stamp = None;
     let mut values = Vec::new();
     rows(root.join("estimate/tracks.csv"), true, |r| {

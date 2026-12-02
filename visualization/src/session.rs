@@ -32,7 +32,32 @@ pub fn pose(v: &Value) -> Option<Mat4> {
     Some(Mat4::from_rotation_translation(q.normalize(), t))
 }
 fn load_json(r: &Reader, h: Header) -> Result<Value> {
+    if h.missing {
+        return Ok(Value::Null);
+    }
     Ok(serde_json::from_slice(&r.read(h)?)?)
+}
+fn reference_alignment(r: &Reader, estimate: &str, t: i64) -> Result<Option<Mat4>> {
+    let Some((t0, before, after)) = r.first_bracket(estimate, "reference/pose", t, 50_000_000)?
+    else {
+        return Ok(None);
+    };
+    let Some(m) = r.json(estimate, t0)?.as_ref().and_then(pose) else {
+        return Ok(None);
+    };
+    let Some(mut world) = r.json("reference/pose", before)?.as_ref().and_then(pose) else {
+        return Ok(None);
+    };
+    if before != after {
+        let Some(next) = r.json("reference/pose", after)?.as_ref().and_then(pose) else {
+            return Ok(None);
+        };
+        let weight = (t0 - before) as f32 / (after - before) as f32;
+        let (_, qa, pa) = world.to_scale_rotation_translation();
+        let (_, qb, pb) = next.to_scale_rotation_translation();
+        world = Mat4::from_rotation_translation(qa.slerp(qb, weight), pa.lerp(pb, weight));
+    }
+    Ok(Some(m * world.inverse()))
 }
 pub fn sample_headers(
     r: &Reader,
@@ -120,11 +145,13 @@ pub fn read_snapshot(r: &Reader, t: i64, l: Layers) -> Result<Snapshot> {
         .map(|h| image(r, h, l.depth))
         .transpose()?;
     let mut tracks = Vec::new();
-    if let Some(h) = frame.filter(|h| !h.missing) {
-        let cal = r.json("camera/calibration", t)?.unwrap_or_default();
+    if let Some(h) = frame.filter(|h| !h.missing && !l.depth) {
+        let cal = r
+            .json("camera/calibration", h.capture_ns)?
+            .unwrap_or_default();
         let (w, hgt) = (
-            cal["width"].as_f64().unwrap_or(1.) as f32,
-            cal["height"].as_f64().unwrap_or(1.) as f32,
+            cal["width"].as_f64().unwrap_or_default() as f32,
+            cal["height"].as_f64().unwrap_or_default() as f32,
         );
         if w > 0. && hgt > 0. {
             for row in r.range("slam/tracks", h.capture_ns, h.capture_ns, 16)? {
@@ -145,10 +172,8 @@ pub fn read_snapshot(r: &Reader, t: i64, l: Layers) -> Result<Snapshot> {
     } else {
         "slam/pose"
     };
-    let anchor = if let Some(t0) = r.first_common(estimate, "reference/pose")? {
-        let m = r.json(estimate, t0)?.as_ref().and_then(pose);
-        let w = r.json("reference/pose", t0)?.as_ref().and_then(pose);
-        m.zip(w).map(|(m, w)| m * w.inverse())
+    let anchor = if l.reference {
+        reference_alignment(r, estimate, t)?
     } else {
         None
     };
@@ -179,10 +204,12 @@ pub fn read_snapshot(r: &Reader, t: i64, l: Layers) -> Result<Snapshot> {
             // Poses are displayed as measured samples. Segments are only drawn for the continuous reference stream.
             scene.point(pos, color);
             if name == "reference/pose" {
-                if let Some(a) = prev {
-                    scene.segment(a, pos, color);
+                if let Some((a, prev_time)) = prev {
+                    if !r.missing_between(name, prev_time, h.capture_ns)? {
+                        scene.segment(a, pos, color);
+                    }
                 }
-                prev = Some(pos);
+                prev = Some((pos, h.capture_ns));
             }
             if name == "slam/keyframe" {
                 for corner in [
@@ -241,22 +268,20 @@ pub fn read_snapshot(r: &Reader, t: i64, l: Layers) -> Result<Snapshot> {
             accel.push((h.capture_ns, x as f32));
         }
     }
-    let event = r.latest("diagnostics/markers", t)?;
     let latest_event = r.json("diagnostics/markers", t)?.unwrap_or_default();
-    let prev_t = event.map_or(t, |h| {
-        if h.capture_ns < t {
-            t
-        } else {
-            t.saturating_sub(1)
-        }
-    });
-    let previous_event = r
-        .latest("diagnostics/markers", prev_t)?
-        .map(|h| h.capture_ns);
-    let next_event = r
-        .range("diagnostics/markers", t.saturating_add(1), i64::MAX, 1)?
-        .first()
-        .map(|h| h.capture_ns);
+    let previous_event = match t.checked_sub(1) {
+        Some(before) => r
+            .latest("diagnostics/markers", before)?
+            .map(|h| h.capture_ns),
+        None => None,
+    };
+    let next_event = match t.checked_add(1) {
+        Some(after) => r
+            .range("diagnostics/markers", after, i64::MAX, 1)?
+            .first()
+            .map(|h| h.capture_ns),
+        None => None,
+    };
     Ok(Snapshot {
         t,
         scene,

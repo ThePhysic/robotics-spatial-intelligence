@@ -13,6 +13,21 @@ def run(binary):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "python.p4db"
         with Writer(path) as writer:
+            for kind, timestamp, data, delivery in [
+                ("scalar", 2.5, 2, None),
+                ("scalar", True, 1, None),
+                ("scalar", 2, 1, "3"),
+                ("scalar", 2**63, 1, None),
+                ("vector", 2, {"x": 1}, None),
+                ("scalar", 2, False, None),
+                ("pose", 2, [False, 0, 0, 0, 0, 0, 1], None),
+            ]:
+                try:
+                    writer.log("invalid", kind, timestamp, data, delivery_ns=delivery)
+                except (TypeError, ValueError):
+                    pass
+                else:
+                    raise AssertionError((kind, timestamp, data, delivery))
             writer.log("accel/x", "scalar", 11, 5.5, delivery_ns=13)
             writer.log("accel/x", "scalar", 4, 1.5)
             writer.flush()
@@ -49,6 +64,25 @@ def run(binary):
                 and sample.capture_ns == -17
                 and sample.data == log["data"]
             )
+        for kind, data in [
+            ("pose", [0] * 7),
+            ("scalar", False),
+            ("vector", {"x": 3}),
+            ("points", [[1, 2]]),
+        ]:
+            log["entity"]["kind"] = kind
+            log["data"] = data
+            invalid = Path(tmp) / f"invalid-{kind}.p4db"
+            result = subprocess.run(
+                [binary, "live", invalid],
+                check=False,
+                input=json.dumps(log),
+                text=True,
+                capture_output=True,
+            )
+            assert result.returncode != 0
+            with Recording(invalid) as rec:
+                assert not rec.complete and list(rec.range("world/cloud")) == []
     print(
         "Python → Rust, live visibility, duplicate timestamps and Rust → Python passed"
     )

@@ -5,6 +5,7 @@ import io
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import numpy as np
 import rerun as rr
@@ -14,13 +15,18 @@ from PIL import Image
 
 def _log_recording(rec):
     for entity, kind, frame in rec.entities():
+        root = (frame + "/" if frame else "") + entity
+        previous_capture = None
+        batch = 0
         for sample in rec.range(entity):
             rr.set_time("capture", duration=np.timedelta64(sample.capture_ns, "ns"))
             rr.set_time("delivery", duration=np.timedelta64(sample.delivery_ns, "ns"))
             data = sample.data
-            root = (frame + "/" if frame else "") + entity
             if data is None:
-                rr.log(root, rr.Clear(recursive=False))
+                rr.log(
+                    root,
+                    rr.Clear(recursive=kind in {"points", "tracks", "state", "vector"}),
+                )
             elif kind == "color":
                 rr.log(
                     root,
@@ -43,11 +49,18 @@ def _log_recording(rec):
                         translation=data[:3], rotation=rr.Quaternion(xyzw=data[3:])
                     ),
                 )
-            elif kind == "points":
-                # Map batches can share capture time. Give each its own entity.
-                rr.log(f"{root}/batch_{sample.seq}", rr.Points3D(data))
-            elif kind == "tracks":
-                rr.log(root, rr.Points2D([row[:2] for row in data]))
+            elif kind in {"points", "tracks"}:
+                if previous_capture != sample.capture_ns:
+                    if previous_capture is not None:
+                        rr.log(root, rr.Clear(recursive=True))
+                    batch = 0
+                geometry = (
+                    rr.Points3D(data)
+                    if kind == "points"
+                    else rr.Points2D([row[:2] for row in data])
+                )
+                rr.log(f"{root}/batch_{batch}", geometry)
+                batch += 1
             elif kind == "scalar":
                 rr.log(root, rr.Scalars(data))
             elif kind == "vector":
@@ -77,6 +90,7 @@ def _log_recording(rec):
                 rr.log(root, rr.TextLog(f"{data['kind']} {data['detail']}"))
             else:
                 rr.log(root, rr.AnyValues(payload=str(data)))
+            previous_capture = sample.capture_ns
 
 
 def export(src, out):
@@ -89,7 +103,7 @@ def export(src, out):
             raise FileExistsError(destination)
         with TemporaryDirectory(prefix=".p4-rerun-", dir=destination.parent) as tmp:
             staged = Path(tmp) / "recording.rrd"
-            rr.init("p4_robotics_replay", recording_id="p4_export")
+            rr.init("p4_robotics_replay", recording_id=uuid4())
             try:
                 rr.save(str(staged))
                 _log_recording(rec)

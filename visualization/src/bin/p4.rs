@@ -1,7 +1,8 @@
 use anyhow::{bail, Context, Result};
 use p4_telemetry::{
     pack::pack,
-    store::{Entity, Reader, Writer},
+    sdk::Observation,
+    store::{Entity, Kind, Reader, Writer},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -16,6 +17,56 @@ struct Message {
     capture_ns: i64,
     delivery_ns: i64,
     data: Option<Value>,
+}
+impl Message {
+    fn append(self, w: &mut Writer) -> Result<()> {
+        let Self {
+            entity,
+            capture_ns,
+            delivery_ns,
+            data,
+        } = self;
+        let mut log = |observation| {
+            w.log(
+                &entity.path,
+                &entity.frame,
+                capture_ns,
+                delivery_ns,
+                observation,
+            )
+        };
+        let Some(data) = data else {
+            return log(Observation::Missing(entity.kind));
+        };
+        match entity.kind {
+            Kind::Pose => log(Observation::Pose(serde_json::from_value(data)?)),
+            Kind::Scalar => log(Observation::Scalar(serde_json::from_value(data)?)),
+            Kind::Vector => w.log(
+                &entity.path,
+                &entity.frame,
+                capture_ns,
+                delivery_ns,
+                Observation::Vector(&serde_json::from_value::<Vec<f64>>(data)?),
+            ),
+            Kind::Points => w.log(
+                &entity.path,
+                &entity.frame,
+                capture_ns,
+                delivery_ns,
+                Observation::Points(&serde_json::from_value::<Vec<[f32; 3]>>(data)?),
+            ),
+            Kind::Color | Kind::Depth => bail!("use the binary Writer interface for images"),
+            _ => {
+                let id = w.register(&entity)?;
+                w.append(
+                    id,
+                    capture_ns,
+                    delivery_ns,
+                    Some(&serde_json::to_vec(&data)?),
+                )
+            }
+        }
+    }
 }
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -69,16 +120,7 @@ fn main() -> Result<()> {
                 }
                 anyhow::ensure!(n <= limit, "live message exceeds budget");
                 let msg: Message = serde_json::from_str(&line)?;
-                let id = w.register(&msg.entity)?;
-                anyhow::ensure!(
-                    !matches!(
-                        msg.entity.kind,
-                        p4_telemetry::store::Kind::Color | p4_telemetry::store::Kind::Depth
-                    ),
-                    "use the binary Writer interface for images"
-                );
-                let encoded = msg.data.map(|v| serde_json::to_vec(&v)).transpose()?;
-                w.append(id, msg.capture_ns, msg.delivery_ns, encoded.as_deref())?;
+                msg.append(&mut w)?;
                 w.flush()?;
             }
             w.finish()

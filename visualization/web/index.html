@@ -5,11 +5,13 @@
 <nav><button id="play">Play</button><input type="range" aria-label="Playback time" id="time" min="0" max="10000" value="0"></nav>
 <p id="status" role="status">Opening recording…</p><main><article><h2>Camera</h2><img id="frame" alt="Selected RGB observation" hidden><p id="missing"></p></article><article><h2>Estimated trajectory · map X/Z</h2><canvas id="map" width="640" height="480"></canvas></article></main>
 <script>
-const by=id=>document.getElementById(id),time=by('time'),play=by('play');let lo,hi,gen=0,timer,url;
-async function seek(){
- const id=++gen,t=lo+(hi-lo)*BigInt(time.value)/10000n;
- const s=await fetch('/state?t='+t).then(r=>r.json());
- const data=s.missing?null:await fetch('/image?t='+t).then(r=>{if(!r.ok)throw Error('Image unavailable');return r.blob()});
+const by=id=>document.getElementById(id),time=by('time'),play=by('play');let lo,hi,gen=0,timer,url,playback=0;
+time.disabled=play.disabled=true;
+async function seek(id){
+ const t=lo+(hi-lo)*BigInt(time.value)/10000n;
+ const s=await fetch('/state?t='+t).then(r=>{if(!r.ok)throw Error('Observation unavailable');return r.json()});
+ if(id!==gen)return;
+ const data=s.missing?null:await fetch('/image?seq='+s.image_seq).then(r=>{if(!r.ok)throw Error('Image unavailable');return r.blob()});
  if(id!==gen)return;
  if(url)URL.revokeObjectURL(url);
  by('frame').hidden=!data;if(data){url=URL.createObjectURL(data);by('frame').src=url;}
@@ -20,9 +22,18 @@ async function seek(){
  const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),x=Math.min(...xs),z=Math.min(...zs),scale=Math.min(580/Math.max(.2,Math.max(...xs)-x),420/Math.max(.2,Math.max(...zs)-z));
  pts.forEach(p=>ctx.fillRect(30+(p[0]-x)*scale,450-(p[1]-z)*scale,4,4))
 }
-function request(){seek().catch(e=>by('status').textContent=e.message)}
-function stop(){clearInterval(timer);timer=undefined;play.textContent='Play'}
-time.oninput=()=>{stop();request()};play.onclick=()=>{if(timer){stop();return}if(time.value==='10000')time.value=0;play.textContent='Pause';const start=performance.now(),base=+time.value;
- timer=setInterval(()=>{time.value=Math.min(10000,base+Math.round((performance.now()-start)*1e10/Number(hi-lo||1n)));request();if(time.value==='10000')stop()},250)};
-fetch('/info').then(r=>r.json()).then(i=>{lo=BigInt(i.start);hi=BigInt(i.end);request()}).catch(e=>by('status').textContent=e.message);
+async function request(){const id=++gen;try{await seek(id)}catch(e){if(id===gen)by('status').textContent=e.message}}
+function stop(){++playback;clearTimeout(timer);play.textContent='Play'}
+time.oninput=()=>{stop();request()};play.onclick=()=>{
+ if(play.textContent==='Pause'){stop();return}
+ if(time.value==='10000')time.value=0;
+ play.textContent='Pause';const start=performance.now(),base=+time.value,run=++playback;
+ async function tick(){
+  time.value=Math.min(10000,base+Math.round((performance.now()-start)*1e10/Number(hi-lo||1n)));
+  await request();if(run!==playback)return;
+  if(time.value==='10000'){stop();return}timer=setTimeout(tick,250)
+ }
+ tick()
+};
+fetch('/info').then(r=>r.json()).then(i=>{lo=BigInt(i.start);hi=BigInt(i.end);time.disabled=play.disabled=false;request()}).catch(e=>by('status').textContent=e.message);
 </script></html>
