@@ -55,6 +55,8 @@ Three independent runs per vehicle produced identical output file hashes on the 
 
 The desktop viewer opened an 808,734,720-byte recording at 148,332 KiB peak resident memory. On the 95 MB flagship recording, warm random IMU lookups took 5.00 µs median using the temporal index and 477.80 µs using a forced table scan. A synchronized image, spatial and time-series snapshot took 11.58 ms median. These measurements used a local Linux filesystem under WSL 2. [Viewer measurements and workloads](visualization/benchmarks/README.md)
 
+The native Windows viewer also rendered the flagship on an NVIDIA RTX 4060 Laptop GPU using Direct3D 12. For a 40,000-point scene at 640×480, reusing the static viewport reduced median spatial rendering cost per update from 0.462 to 0.062 ms. The two paths produced identical final pixels. [Hardware test and screenshot](reports/windows-gpu.md)
+
 The two public sequences exposed different failure patterns. P4 produced estimates for 146 of 147 selected exposures in the Bonn balloon scene and 97 of 409 on the TUM Pioneer robot. The latter includes 130 exposures without a depth match inside 20 ms. The figure plots only supported positions and shows coverage for both P4 and the OpenCV RGB-D ICP baseline. [Reproduction and alignment method](docs/evaluation.md) · [Sequence-level results and lost intervals](reports/public-evaluation.json)
 
 ![Projected motion-capture, P4 and baseline positions on the TUM and Bonn recordings](reports/public-trajectories.png)
