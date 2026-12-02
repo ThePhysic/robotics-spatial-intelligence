@@ -1,0 +1,485 @@
+{
+  "scenario_sha256": "40cf4447e8c94a406e3fe6771f7a48ecc7f3422b2f29b88a8f42d172d44519fc",
+  "frames_sha256": "4e02486a7ca539f90d831bf20ff20e585c11983da9c7cab473769833f146dcaf",
+  "os": "Windows-11-10.0.26200-SP0",
+  "cpu": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+  "python": "3.12.5",
+  "cv2": "4.12.0",
+  "numpy": "2.2.6",
+  "scipy": "1.18.1",
+  "repeats": 1,
+  "opencv_threads": 1,
+  "wall_clock": "decode through estimate, excludes diagnostic/file writes",
+  "cache": "OS-managed, unflushed",
+  "variants": {
+    "default": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 37,
+        "landmarks": 18500,
+        "loop_closures": 4,
+        "bundle_adjustments": 12,
+        "median_ms": 54.7763000940904,
+        "p95_ms": 374.00932499440387
+      },
+      "options": {},
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.02365186544282174,
+        "ate_first_pose_rmse_m": 0.03521158270786485,
+        "rpe_1s_translation_rmse_m": 0.022652241059701504,
+        "rpe_1s_rotation_rmse_deg": 0.4362079380241981,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.03621642539446179,
+        "ate_first_pose_rmse_m": 0.07850403679787614,
+        "rpe_1s_translation_rmse_m": 0.035766509609599324,
+        "rpe_1s_rotation_rmse_deg": 0.5183895213172213,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": [
+        {
+          "capture_ns": 17400000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.9915255659631057,
+          "rotation_deg": 39.985436099266394,
+          "inliers": 114
+        },
+        {
+          "capture_ns": 19100000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.07691664074335278,
+          "rotation_deg": 3.03951727132089,
+          "inliers": 450
+        },
+        {
+          "capture_ns": 20900000000,
+          "matched_ns": 4400000000,
+          "separation_m": 0.03562156143170749,
+          "rotation_deg": 1.4073042559424787,
+          "inliers": 264
+        },
+        {
+          "capture_ns": 22700000000,
+          "matched_ns": 6100000000,
+          "separation_m": 0.019373840416598235,
+          "rotation_deg": 0.7660794646715744,
+          "inliers": 576
+        }
+      ]
+    },
+    "focal_plus_10pct": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 37,
+        "landmarks": 18500,
+        "loop_closures": 4,
+        "bundle_adjustments": 12,
+        "median_ms": 53.70549997314811,
+        "p95_ms": 359.59932493278757
+      },
+      "options": {},
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.06704642814094149,
+        "ate_first_pose_rmse_m": 0.18258698874892818,
+        "rpe_1s_translation_rmse_m": 0.050286876860003174,
+        "rpe_1s_rotation_rmse_deg": 0.9913984980300856,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.12328442186899875,
+        "ate_first_pose_rmse_m": 0.3072354489094342,
+        "rpe_1s_translation_rmse_m": 0.12196269827891518,
+        "rpe_1s_rotation_rmse_deg": 4.1580584194513355,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": [
+        {
+          "capture_ns": 17400000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.9915255659631057,
+          "rotation_deg": 39.985436099266394,
+          "inliers": 114
+        },
+        {
+          "capture_ns": 19200000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.021924833316060564,
+          "rotation_deg": 0.8662332612677996,
+          "inliers": 577
+        },
+        {
+          "capture_ns": 20900000000,
+          "matched_ns": 4300000000,
+          "separation_m": 0.019377541776847647,
+          "rotation_deg": 0.7659879791517987,
+          "inliers": 323
+        },
+        {
+          "capture_ns": 22700000000,
+          "matched_ns": 6100000000,
+          "separation_m": 0.019373840416598235,
+          "rotation_deg": 0.7660794646715744,
+          "inliers": 576
+        }
+      ]
+    },
+    "lighting_and_blur": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 37,
+        "landmarks": 15159,
+        "loop_closures": 4,
+        "bundle_adjustments": 12,
+        "median_ms": 50.59130000881851,
+        "p95_ms": 276.3116499991156
+      },
+      "options": {},
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.031175295069904897,
+        "ate_first_pose_rmse_m": 0.047286939612241154,
+        "rpe_1s_translation_rmse_m": 0.032475195476467204,
+        "rpe_1s_rotation_rmse_deg": 0.6727200039765977,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.06244519175963989,
+        "ate_first_pose_rmse_m": 0.1293236350913803,
+        "rpe_1s_translation_rmse_m": 0.07036906004906328,
+        "rpe_1s_rotation_rmse_deg": 0.9613311899844591,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": [
+        {
+          "capture_ns": 17300000000,
+          "matched_ns": 2400000000,
+          "separation_m": 1.043030183262931,
+          "rotation_deg": 42.158721908647216,
+          "inliers": 97
+        },
+        {
+          "capture_ns": 19000000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.13188080163574584,
+          "rotation_deg": 5.212811451437296,
+          "inliers": 395
+        },
+        {
+          "capture_ns": 20800000000,
+          "matched_ns": 4400000000,
+          "separation_m": 0.09060760835651234,
+          "rotation_deg": 3.580610546460152,
+          "inliers": 187
+        },
+        {
+          "capture_ns": 22600000000,
+          "matched_ns": 6100000000,
+          "separation_m": 0.035625130400153776,
+          "rotation_deg": 1.407239667081078,
+          "inliers": 542
+        }
+      ]
+    },
+    "sparse_keyframes": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 34,
+        "landmarks": 17000,
+        "loop_closures": 4,
+        "bundle_adjustments": 11,
+        "median_ms": 49.52700005378574,
+        "p95_ms": 321.57690002350137
+      },
+      "options": {
+        "keyframe_distance": 0.56
+      },
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.020291581857926393,
+        "ate_first_pose_rmse_m": 0.02533147778229424,
+        "rpe_1s_translation_rmse_m": 0.02144534868182433,
+        "rpe_1s_rotation_rmse_deg": 0.4326031613556578,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.03283930285378048,
+        "ate_first_pose_rmse_m": 0.05832270968220782,
+        "rpe_1s_translation_rmse_m": 0.031080172069969655,
+        "rpe_1s_rotation_rmse_deg": 0.5301434980361485,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": [
+        {
+          "capture_ns": 17500000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.939664281636798,
+          "rotation_deg": 37.81214746559142,
+          "inliers": 125
+        },
+        {
+          "capture_ns": 19300000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.03307491666081182,
+          "rotation_deg": 1.307056766999624,
+          "inliers": 548
+        },
+        {
+          "capture_ns": 21300000000,
+          "matched_ns": 4500000000,
+          "separation_m": 0.1293339240024592,
+          "rotation_deg": 5.112587690710912,
+          "inliers": 242
+        },
+        {
+          "capture_ns": 23100000000,
+          "matched_ns": 6500000000,
+          "separation_m": 0.019373735285376212,
+          "rotation_deg": 0.7661348991848891,
+          "inliers": 635
+        }
+      ]
+    },
+    "no_ba": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 37,
+        "landmarks": 18500,
+        "loop_closures": 4,
+        "bundle_adjustments": 0,
+        "median_ms": 48.150100046768785,
+        "p95_ms": 245.65182498190552
+      },
+      "options": {
+        "ba_window": 0
+      },
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.02389181307812219,
+        "ate_first_pose_rmse_m": 0.03496076653621591,
+        "rpe_1s_translation_rmse_m": 0.02290115023065938,
+        "rpe_1s_rotation_rmse_deg": 0.41511224125446666,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.03646954322901432,
+        "ate_first_pose_rmse_m": 0.07587564213272577,
+        "rpe_1s_translation_rmse_m": 0.03542107780813918,
+        "rpe_1s_rotation_rmse_deg": 0.5191101898175947,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": [
+        {
+          "capture_ns": 17400000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.9915255659631057,
+          "rotation_deg": 39.985436099266394,
+          "inliers": 114
+        },
+        {
+          "capture_ns": 19100000000,
+          "matched_ns": 2400000000,
+          "separation_m": 0.07691664074335278,
+          "rotation_deg": 3.03951727132089,
+          "inliers": 450
+        },
+        {
+          "capture_ns": 20900000000,
+          "matched_ns": 4400000000,
+          "separation_m": 0.03562156143170749,
+          "rotation_deg": 1.4073042559424787,
+          "inliers": 264
+        },
+        {
+          "capture_ns": 22700000000,
+          "matched_ns": 6100000000,
+          "separation_m": 0.019373840416598235,
+          "rotation_deg": 0.7660794646715744,
+          "inliers": 576
+        }
+      ]
+    },
+    "no_loop": {
+      "tracking": {
+        "frames": 236,
+        "valid": 230,
+        "states": {
+          "tracking": 229,
+          "lost": 6,
+          "relocalized": 1
+        },
+        "keyframes": 37,
+        "landmarks": 18500,
+        "loop_closures": 0,
+        "bundle_adjustments": 12,
+        "median_ms": 49.009099951945245,
+        "p95_ms": 157.19947492470965
+      },
+      "options": {
+        "loop": false
+      },
+      "corrected": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.04396368672354937,
+        "ate_first_pose_rmse_m": 0.09855992241244362,
+        "rpe_1s_translation_rmse_m": 0.024870955285132442,
+        "rpe_1s_rotation_rmse_deg": 0.4652866530209302,
+        "rpe_pairs": 214
+      },
+      "online": {
+        "scheduled": 236,
+        "estimated": 230,
+        "coverage": 0.9745762711864406,
+        "reference_matches": 230,
+        "untracked_intervals_ns": [
+          [
+            1800000000,
+            2300000000
+          ]
+        ],
+        "ate_se3_rmse_m": 0.044076605740452975,
+        "ate_first_pose_rmse_m": 0.09898420032828745,
+        "rpe_1s_translation_rmse_m": 0.0249630578928946,
+        "rpe_1s_rotation_rmse_deg": 0.4544359880155433,
+        "rpe_pairs": 214
+      },
+      "accepted_loops": []
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "repeats": 7,
+  "warmup": 1,
+  "keyframes": 3,
+  "point_count": 80,
+  "observation_count": 181,
+  "os_cache": "map loaded before each timed solve, one warm-up per method",
+  "seed": "recorded keyframe measurements; no randomness in solver",
+  "median_by_method": {
+    "scalar": {
+      "solve_ms": 250.03320001997054,
+      "residual_ms": 163.69939828291535,
+      "residual_calls": 82.0
+    },
+    "batch": {
+      "solve_ms": 89.83590011484921,
+      "residual_ms": 13.250099727883935,
+      "residual_calls": 82.0
+    }
+  },
+  "max_pose_translation_difference_m": 0.000523539807192024,
+  "max_pose_rotation_difference_deg": 0.014491591681015053,
+  "rms_px": {
+    "batch": 0.7487422920415455,
+    "scalar": 0.7495886398982139
+  }
+}
