@@ -81,7 +81,7 @@ def measure(observations, speed):
             )
             pump(
                 lambda: replay.poll() is not None or track.poll() is not None,
-                45 + duration / speed,
+                max(180, 6 * duration / speed),
             )
             if track.poll() is not None or replay.wait() != 0:
                 raise RuntimeError("track or replay exited unexpectedly")

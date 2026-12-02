@@ -11,6 +11,10 @@
     ],
     [
       1800000000,
+      "deadline awaiting ROS clock"
+    ],
+    [
+      1800000000,
       "lost"
     ],
     [
@@ -51,19 +55,19 @@
       "pair_offset_ns": 0,
       "sync_dropped": 0,
       "capture_to_pair_ros_ns": 22060849,
-      "tracking_wall_ns": 15058948,
-      "pair_callback_to_pose_wall_ns": 19451687,
-      "replay_acquisition_to_pose_observer_wall_ns": 157420903,
-      "replay_dispatch_to_pose_observer_wall_ns": 135190592
+      "tracking_wall_ns": 8426513,
+      "pair_callback_to_pose_wall_ns": 12002983,
+      "replay_acquisition_to_pose_observer_wall_ns": 139595634,
+      "replay_dispatch_to_pose_observer_wall_ns": 117331318
     },
     "2400000000": {
       "pair_offset_ns": 0,
       "sync_dropped": 0,
       "capture_to_pair_ros_ns": 26551487,
-      "tracking_wall_ns": 77026016,
-      "pair_callback_to_pose_wall_ns": 81026913,
-      "replay_acquisition_to_pose_observer_wall_ns": 214729067,
-      "replay_dispatch_to_pose_observer_wall_ns": 188042053
+      "tracking_wall_ns": 64463502,
+      "pair_callback_to_pose_wall_ns": 68566036,
+      "replay_acquisition_to_pose_observer_wall_ns": 201620393,
+      "replay_dispatch_to_pose_observer_wall_ns": 174927731
     }
   },
   "reliable_history_burst": {
@@ -81,7 +85,7 @@
       7
     ]
   },
-  "continuous_cli_replay": {
+  "single_executor_baseline_c4eb3fe": {
     "ros_domain": "103",
     "input_duration_s": 23.5,
     "replay_speed": 1.0,
@@ -114,5 +118,50 @@
         211.7917768499999
       ]
     }
+  },
+  "continuous_cli_replay": {
+    "ros_domain": "103",
+    "input_duration_s": 23.5,
+    "replay_speed": 1.0,
+    "wall_s_including_process_start_and_discovery": 35.51378113700048,
+    "scheduled_captures": 236,
+    "source_images": 230,
+    "recorded_images": 230,
+    "recorded_missing_deadlines": 6,
+    "source_deadlines_without_record": 0,
+    "poses": 230,
+    "scheduled_pose_coverage": 0.9745762711864406,
+    "imu_samples_recorded": 2348,
+    "diagnostic_counts": {
+      "tracking": 229,
+      "delivery timeout": 1,
+      "lost": 6,
+      "relocalized": 1
+    },
+    "pose_timing_p50_p95_ms": {
+      "capture_to_pair_ros_ns": [
+        122.5049045,
+        278.69589649999847
+      ],
+      "tracking_wall_ns": [
+        39.4909735,
+        238.14237174999982
+      ],
+      "pair_callback_to_pose_wall_ns": [
+        51.3731,
+        247.27252189999993
+      ]
+    }
+  },
+  "environment": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "opencv": "4.6.0",
+    "rmw": "rmw_fastrtps_cpp",
+    "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "image_pixels": [
+      320,
+      240
+    ]
   }
 }

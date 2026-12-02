@@ -6,6 +6,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from threading import Lock
 
 import cv2
 import numpy as np
@@ -13,8 +14,15 @@ import rclpy
 from builtin_interfaces.msg import Time
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PoseStamped, TransformStamped
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from rclpy.qos import (
+    DurabilityPolicy,
+    QoSProfile,
+    ReliabilityPolicy,
+    qos_profile_sensor_data,
+)
 from rosgraph_msgs.msg import Clock
 from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import CameraInfo, Image, Imu
@@ -204,7 +212,10 @@ class Live(Node):
         self.record_failed = False
         self.last_pair_received = None
         self.silent = False
+        self.pending_gaps = {}
         self.mount = mount
+        self.health_lock = Lock()
+        self.visual_group = MutuallyExclusiveCallbackGroup()
         self.poses = self.create_publisher(PoseStamped, "slam/pose", 10)
         self.health = self.create_publisher(DiagnosticArray, "diagnostics", 10)
         self.tf = TransformBroadcaster(self)
@@ -218,18 +229,50 @@ class Live(Node):
                 )
             )
         # Volatile subscription also matches live drivers with volatile CameraInfo.
-        self.create_subscription(CameraInfo, "camera/camera_info", self.info, SENSOR)
+        self.create_subscription(
+            CameraInfo,
+            "camera/camera_info",
+            self.info,
+            SENSOR,
+            callback_group=self.visual_group,
+        )
         for key, topic in [
             ("rgb", "camera/image_rect_color"),
             ("depth", "camera/depth_registered"),
         ]:
             self.create_subscription(
-                Image, topic, lambda m, k=key: self.receive(k, m), SENSOR
+                Image,
+                topic,
+                lambda m, k=key: self.receive(k, m),
+                SENSOR,
+                callback_group=self.visual_group,
             )
-        self.create_subscription(Header, "camera/missing", self.missing, 10)
+        self.create_subscription(
+            Header, "camera/missing", self.missing, 10, callback_group=self.visual_group
+        )
         if record:
-            self.create_subscription(Imu, "imu/data_raw", self.record_imu, SENSOR)
-        self.create_timer(min(0.1, self.gap_ns / 2e9), self.check_silence)
+            self.record.mkdir(parents=True, exist_ok=False)
+            (self.record / "INCOMPLETE").write_text("live recording open\n")
+            self.imu_manifest = (self.record / "imu.csv").open("x", newline="")
+            self.imu_rows = csv.writer(self.imu_manifest)
+            self.imu_rows.writerow(
+                ["capture_ns", "delivery_ns", "ax", "ay", "az", "gx", "gy", "gz"]
+            )
+            self.health_file = (self.record / "health.csv").open("x", newline="")
+            self.health_rows = csv.writer(self.health_file)
+            self.health_rows.writerow(
+                ["stamp_ns", "state", "sync_dropped", "pair_offset_ns", "metrics_json"]
+            )
+            depth = self.declare_parameter("imu_queue_depth", 64).value
+            if not 1 <= depth <= 4096:
+                raise ValueError("imu_queue_depth must be 1 through 4096")
+            imu_qos = QoSProfile(depth=depth, reliability=ReliabilityPolicy.BEST_EFFORT)
+            self.create_subscription(Imu, "imu/data_raw", self.record_imu, imu_qos)
+        self.create_timer(
+            min(0.1, self.gap_ns / 2e9),
+            self.check_silence,
+            callback_group=self.visual_group,
+        )
 
     def info(self, msg):
         if not msg.header.frame_id or (
@@ -271,9 +314,7 @@ class Live(Node):
         self.tracker = Tracker(camera)
         self.calibration_valid = True
         if self.record:
-            self.record.mkdir(parents=True, exist_ok=False)
             (self.record / "images").mkdir()
-            (self.record / "INCOMPLETE").write_text("live recording open\n")
             (self.record / "calibration.json").write_text(
                 json.dumps(vars(camera), indent=2)
             )
@@ -298,11 +339,6 @@ class Live(Node):
             self.rows = csv.writer(self.manifest)
             self.rows.writerow(FRAMES)
             self.manifest.flush()
-            self.imu_manifest = (self.record / "imu.csv").open("x", newline="")
-            self.imu_rows = csv.writer(self.imu_manifest)
-            self.imu_rows.writerow(
-                ["capture_ns", "delivery_ns", "ax", "ay", "az", "gx", "gy", "gz"]
-            )
             self.timing_file = (self.record / "timing.csv").open("x", newline="")
             self.timings = csv.writer(self.timing_file)
             self.timings.writerow(
@@ -312,11 +348,6 @@ class Live(Node):
                     "pair_receipt_ns",
                     "pair_offset_ns",
                 ]
-            )
-            self.health_file = (self.record / "health.csv").open("x", newline="")
-            self.health_rows = csv.writer(self.health_file)
-            self.health_rows.writerow(
-                ["stamp_ns", "state", "sync_dropped", "pair_offset_ns"]
             )
 
     def record_imu(self, msg):
@@ -337,6 +368,7 @@ class Live(Node):
 
     def check_silence(self):
         now = self.get_clock().now().nanoseconds
+        self.flush_gaps(now)
         if (
             self.last_pair_received is not None
             and not self.silent
@@ -368,8 +400,11 @@ class Live(Node):
         )
         self.health.publish(DiagnosticArray(header=h, status=[status]))
         if self.health_file:
-            self.health_rows.writerow([ns(h.stamp), state, self.sync.dropped, offset])
-            self.health_file.flush()
+            with self.health_lock:
+                self.health_rows.writerow(
+                    [ns(h.stamp), state, self.sync.dropped, offset, json.dumps(metrics)]
+                )
+                self.health_file.flush()
 
     def missing(self, h):
         t = ns(h.stamp)
@@ -377,8 +412,21 @@ class Live(Node):
             return
         received = self.get_clock().now().nanoseconds
         if received < t:
+            if self.get_parameter("use_sim_time").value:
+                if (
+                    t not in self.pending_gaps
+                    and len(self.pending_gaps) >= self.sync.capacity
+                ):
+                    old = self.pending_gaps.pop(min(self.pending_gaps))
+                    self.diagnostic(old, "pending deadline queue overflow")
+                self.pending_gaps[t] = h
+                self.diagnostic(
+                    h, "deadline awaiting ROS clock", original_receipt_ros_ns=received
+                )
+                return
             self.diagnostic(h, "capture ahead of ROS clock")
             return
+        self.pending_gaps.pop(t, None)
         if self.tracker and (
             self.tracker.last_timestamp is None or t > self.tracker.last_timestamp
         ):
@@ -390,8 +438,13 @@ class Live(Node):
                 self.rows.writerow([t, received, "", ""])
                 self.manifest.flush()
 
+    def flush_gaps(self, now):
+        for t in sorted(t for t in self.pending_gaps if t <= now):
+            self.missing(self.pending_gaps.pop(t))
+
     def receive(self, kind, msg):
         entered = time.monotonic_ns()
+        self.flush_gaps(self.get_clock().now().nanoseconds)
         if not self.calibration_valid or msg.header.frame_id != self.frame:
             self.diagnostic(msg.header, "awaiting compatible calibration")
             return
@@ -505,12 +558,15 @@ def main():
     rclpy.init()
     cv2.setNumThreads(1)
     node = None
+    executor = None
     try:
         if a.cmd == "track":
             node = Live(
                 a.record, Mount.read(a.mount) if a.mount else None, a.broadcast_mount
             )
-            rclpy.spin(node)
+            executor = MultiThreadedExecutor(num_threads=2)
+            executor.add_node(node)
+            executor.spin()
         else:
             if not np.isfinite(a.speed) or a.speed <= 0:
                 raise ValueError("speed must be finite and positive")
@@ -522,13 +578,15 @@ def main():
                 target = start + (event[0] - events[0][0]) / 1e9 / a.speed
                 time.sleep(max(0, target - time.monotonic()))
                 node.deliver(event)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     except BaseException:
         if isinstance(node, Live):
             node.record_failed = True
         raise
     finally:
+        if executor:
+            executor.shutdown()
         if node:
             node.destroy_node()
         if rclpy.ok():

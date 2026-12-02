@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import platform
 import tempfile
 import time
 from pathlib import Path
@@ -114,6 +115,12 @@ def check(observations):
             capture_start, dispatch_start = {}, {}
             for e in sorted([imu, first, missing, recovered]):
                 t = int(e[3]["capture_ns"])
+                if e == missing:
+                    # DDS topics may arrive out of order even at the same logical time.
+                    replay.gap.publish(replay_header(e))
+                    wait_for(
+                        lambda t=t: (t, "deadline awaiting ROS clock") in diagnostics
+                    )
                 if e[1] == 1 and e[3]["rgb"]:
                     capture_start[t] = time.monotonic_ns()
                     time.sleep((e[0] - t) / 1e9)
@@ -125,7 +132,10 @@ def check(observations):
                         and (
                             t in imus
                             if e[1] == 0
-                            else any(s == t for s, _ in diagnostics)
+                            else any(
+                                s == t and state != "deadline awaiting ROS clock"
+                                for s, state in diagnostics
+                            )
                         )
                     )
                 )
@@ -199,6 +209,21 @@ def check(observations):
             wait_for(lambda: len(qos_seen[8]) == 8 and 7 in qos_seen[1])
             assert qos_seen[1] == [7] and qos_seen[8] == list(range(8))
             return {
+                "environment": {
+                    "os": platform.freedesktop_os_release()["PRETTY_NAME"],
+                    "python": platform.python_version(),
+                    "opencv": cv2.__version__,
+                    "rmw": rclpy.utilities.get_rmw_implementation_identifier(),
+                    "cpu": next(
+                        (
+                            line.partition(":")[2].strip()
+                            for line in Path("/proc/cpuinfo").read_text().splitlines()
+                            if line.startswith("model name")
+                        ),
+                        platform.machine(),
+                    ),
+                    "image_pixels": [replay.config["width"], replay.config["height"]],
+                },
                 "transport": "ROS 2 Jazzy DDS, SingleThreadedExecutor",
                 "poses_ns": poses,
                 "diagnostics": diagnostics,
