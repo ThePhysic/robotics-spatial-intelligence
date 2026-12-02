@@ -29,7 +29,7 @@ visualization/target/release/p4 pack work/indoor work/indoor.p4db
 visualization/target/release/p4-view work/indoor.p4db
 ```
 
-Scrub to **1.8 s** to inspect the outage, **2.4 s** to inspect recovery, and **17.4 s** for the first verified loop constraint. A timeline gap is part of the data. The capture manifest lists each expected exposure and the estimator emits a pose only for a supported frame.
+Scrub to **1.8 s** to inspect the outage and **2.4 s** to inspect recovery. Use the loop markers to jump to a verified constraint. The first marker in the recorded workstation run is at **17.4 s**. In the clean Linux container it appeared at **16.9 s**. The capture manifest lists each expected exposure and the estimator emits a pose only for a supported frame.
 
 For native development on Linux, install CMake, a C++20 compiler, Bullet development headers and Python 3.12. The native and container paths use the same scenario and estimator entry points.
 

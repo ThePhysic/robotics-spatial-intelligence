@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 SOURCES = {
     "tum": (
-        "https://webshare.cvg.cit.tum.de/rgbd/dataset/freiburg2/rgbd_dataset_freiburg2_pioneer_360.tgz",
+        "https://webshare.cvg.cit.tum.de/g/rgbd/dataset/freiburg2/rgbd_dataset_freiburg2_pioneer_360.tgz",
         "rgbd_dataset_freiburg2_pioneer_360",
         "35bd9d764e29a52a90c166ae93fe648a1c540f636c5f690d87aca5f884e2c8ce",
     ),
