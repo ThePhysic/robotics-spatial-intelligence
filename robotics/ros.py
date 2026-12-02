@@ -15,6 +15,7 @@ from builtin_interfaces.msg import Time
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PoseStamped, TransformStamped
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.clock import Clock as NodeClock, ClockType
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import (
@@ -29,7 +30,7 @@ from sensor_msgs.msg import CameraInfo, Image, Imu
 from std_msgs.msg import Header
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
-from evaluation.data import FRAMES, image_path, read_csv
+from evaluation.data import FRAMES, image_path, read_csv, read_depth_times
 from slam.geometry import Camera
 from slam.tracker import Tracker
 
@@ -111,6 +112,12 @@ class Replay(Node):
         ).exists():
             raise ValueError("incomplete recording")
         self.config = json.loads((observations / "calibration.json").read_text())
+        session = observations / "session.json"
+        self.optical = (
+            json.loads(session.read_text()).get("optical_frame", OPTICAL)
+            if session.exists()
+            else OPTICAL
+        )
         Camera(
             **{
                 k: self.config[k]
@@ -137,31 +144,59 @@ class Replay(Node):
 
     def schedule(self):
         # Delivery order drives the replay clock. Header stamps retain acquisition time.
-        rows = [
-            (int(r["delivery_ns"]), 1, i, r)
-            for i, r in enumerate(read_csv(self.root / "frames.csv"))
-        ]
+        depth_times = read_depth_times(self.root)
+        dataset_pairs = (self.root / "association.csv").is_file()
+        paired_times = dataset_pairs or (self.root / "timing.csv").is_file()
+        rows = []
+        for i, row in enumerate(read_csv(self.root / "frames.csv")):
+            t, delivered = int(row["capture_ns"]), int(row["delivery_ns"])
+            if bool(row["rgb"]) != bool(row["depth"]):
+                raise ValueError("incomplete RGB-D payload references")
+            if paired_times and row["rgb"]:
+                if t not in depth_times:
+                    raise ValueError("missing RGB-D timing entry")
+                depth_ns = depth_times.pop(t)
+                if dataset_pairs and delivered == t:
+                    # Legacy dataset imports assigned RGB time to pair availability.
+                    delivered = max(delivered, depth_ns)
+                if delivered < depth_ns:
+                    raise ValueError("RGB-D delivery precedes depth acquisition")
+                row["depth_ns"] = depth_ns
+            rows.append((delivered, 1, i, row))
+        if depth_times:
+            raise ValueError("RGB-D timing entry without a captured pair")
         if (self.root / "imu.csv").exists():
             rows.extend(
                 (int(r["delivery_ns"]), 0, i, r)
                 for i, r in enumerate(read_csv(self.root / "imu.csv"))
             )
-        for delivered, kind, _, row in rows:
+        for delivered, _, _, row in rows:
             capture = int(row["capture_ns"])
             if capture < 0 or delivered < capture:
                 raise ValueError(
                     "recording has inconsistent capture and delivery times"
                 )
-            if kind == 1 and bool(row["rgb"]) != bool(row["depth"]):
-                raise ValueError("incomplete RGB-D payload references")
-        return sorted(rows)
+        # Simulated camera deadlines precede payload deliveries, with camera
+        # deliveries before IMU at the same clock tick. Acquisitions break ties.
+        return sorted(
+            rows,
+            key=lambda event: (
+                event[0],
+                2 if event[1] == 0 else int(bool(event[3]["rgb"])),
+                int(event[3]["capture_ns"]),
+                event[2],
+            ),
+        )
 
     def deliver(self, event):
         delivered, kind, _, row = event
         self.clock_pub.publish(Clock(clock=stamp(delivered)))
         h = Header(
-            stamp=stamp(row["capture_ns"]), frame_id="imu" if kind == 0 else OPTICAL
+            stamp=stamp(row["capture_ns"]),
+            frame_id=row.get("frame_id", "imu") if kind == 0 else self.optical,
         )
+        if kind == 1:
+            self.publish_calibration(h)
         if kind == 0:
             msg = Imu(header=h)
             msg.orientation_covariance[0] = -1.0
@@ -172,7 +207,6 @@ class Replay(Node):
         elif not row["rgb"] or not row["depth"]:
             self.gap.publish(h)
         else:
-            self.publish_calibration(h)
             bgr = cv2.imread(str(image_path(self.root, row["rgb"])))
             raw = cv2.imread(
                 str(image_path(self.root, row["depth"])), cv2.IMREAD_UNCHANGED
@@ -189,7 +223,13 @@ class Replay(Node):
             converted = np.rint(raw.astype(float) * (1000 / self.config["depth_scale"]))
             converted[(converted > 65535) | (converted < 0)] = 0
             self.rgb.publish(image_msg(bgr, "bgr8", h))
-            self.depth.publish(image_msg(converted.astype(np.uint16), "16UC1", h))
+            depth_header = Header(
+                stamp=stamp(row.get("depth_ns", row["capture_ns"])),
+                frame_id=self.optical,
+            )
+            self.depth.publish(
+                image_msg(converted.astype(np.uint16), "16UC1", depth_header)
+            )
 
 
 class Live(Node):
@@ -212,7 +252,9 @@ class Live(Node):
         self.record_failed = False
         self.last_pair_received = None
         self.silent = False
-        self.pending_gaps = {}
+        self.pending_visual = {}
+        self.pending_imus = {}
+        self.steady = NodeClock(clock_type=ClockType.STEADY_TIME)
         self.mount = mount
         self.health_lock = Lock()
         self.visual_group = MutuallyExclusiveCallbackGroup()
@@ -256,7 +298,17 @@ class Live(Node):
             self.imu_manifest = (self.record / "imu.csv").open("x", newline="")
             self.imu_rows = csv.writer(self.imu_manifest)
             self.imu_rows.writerow(
-                ["capture_ns", "delivery_ns", "ax", "ay", "az", "gx", "gy", "gz"]
+                [
+                    "capture_ns",
+                    "delivery_ns",
+                    "ax",
+                    "ay",
+                    "az",
+                    "gx",
+                    "gy",
+                    "gz",
+                    "frame_id",
+                ]
             )
             self.health_file = (self.record / "health.csv").open("x", newline="")
             self.health_rows = csv.writer(self.health_file)
@@ -268,10 +320,13 @@ class Live(Node):
                 raise ValueError("imu_queue_depth must be 1 through 4096")
             imu_qos = QoSProfile(depth=depth, reliability=ReliabilityPolicy.BEST_EFFORT)
             self.create_subscription(Imu, "imu/data_raw", self.record_imu, imu_qos)
+            self.imu_capacity = depth
+            self.create_timer(0.02, self.flush_imus, clock=self.steady)
         self.create_timer(
             min(0.1, self.gap_ns / 2e9),
             self.check_silence,
             callback_group=self.visual_group,
+            clock=self.steady,
         )
 
     def info(self, msg):
@@ -290,7 +345,7 @@ class Live(Node):
                 or msg.roi.height not in (0, msg.height)
             )
         ):
-            self.calibration_valid = False
+            self.invalidate_calibration()
             self.diagnostic(msg.header, "publish full-frame rectified calibration")
             return
         try:
@@ -298,14 +353,12 @@ class Live(Node):
                 msg.width, msg.height, msg.p[0], msg.p[5], msg.p[2], msg.p[6], 1000
             )
         except ValueError as error:
-            self.calibration_valid = False
+            self.invalidate_calibration()
             self.diagnostic(msg.header, str(error))
             return
         if self.tracker:
             if camera != self.tracker.camera or msg.header.frame_id != self.frame:
-                self.calibration_valid = False
-                self.tracker.lost = True
-                self.tracker.last = None
+                self.invalidate_calibration()
                 self.diagnostic(msg.header, "camera changed; start a new session")
             else:
                 self.calibration_valid = True
@@ -322,7 +375,7 @@ class Live(Node):
                 "schema_version": 1,
                 "optical_frame": self.frame,
                 "use_sim_time": self.get_parameter("use_sim_time").value,
-                "receipt_clock": "node ROS clock at completed pair or IMU callback",
+                "receipt_clock": "node ROS clock at acceptance; diagnostics retain original receipt for samples awaiting /clock",
                 "camera_info": {
                     "k": list(msg.k),
                     "d": list(msg.d),
@@ -350,6 +403,17 @@ class Live(Node):
                 ]
             )
 
+    def invalidate_calibration(self):
+        self.calibration_valid = False
+        if self.tracker:
+            self.tracker.lost = True
+            self.tracker.last = None
+        for stream in self.sync.streams.values():
+            self.sync.dropped += len(stream)
+            stream.clear()
+        self.sync.dropped += len(self.pending_visual)
+        self.pending_visual.clear()
+
     def record_imu(self, msg):
         if self.imu_manifest is None:
             return
@@ -360,15 +424,38 @@ class Live(Node):
             for v in (msg.linear_acceleration, msg.angular_velocity)
             for k in "xyz"
         ]
-        if receipt < capture or not np.isfinite(values).all():
+        if capture < 0 or not np.isfinite(values).all():
             self.diagnostic(msg.header, "invalid IMU value or clock")
             return
-        self.imu_rows.writerow([capture, receipt, *values])
+        self.flush_imus(receipt)
+        row = [*values, msg.header.frame_id]
+        if receipt < capture:
+            self.defer(
+                self.pending_imus,
+                self.imu_capacity,
+                capture,
+                (msg.header, row),
+                msg.header,
+                "IMU",
+                receipt,
+            )
+            return
+        self.write_imu(capture, receipt, row)
+
+    def flush_imus(self, now=None):
+        if now is None:
+            now = self.get_clock().now().nanoseconds
+        for t in sorted(t for t in self.pending_imus if t <= now):
+            _, row = self.pending_imus.pop(t)
+            self.write_imu(t, now, row)
+
+    def write_imu(self, capture, receipt, row):
+        self.imu_rows.writerow([capture, receipt, *row])
         self.imu_manifest.flush()
 
     def check_silence(self):
         now = self.get_clock().now().nanoseconds
-        self.flush_gaps(now)
+        self.flush_visual(now)
         if (
             self.last_pair_received is not None
             and not self.silent
@@ -398,7 +485,8 @@ class Live(Node):
         status.values.extend(
             KeyValue(key=key, value=str(value)) for key, value in metrics.items()
         )
-        self.health.publish(DiagnosticArray(header=h, status=[status]))
+        if self.context.ok():
+            self.health.publish(DiagnosticArray(header=h, status=[status]))
         if self.health_file:
             with self.health_lock:
                 self.health_rows.writerow(
@@ -406,27 +494,54 @@ class Live(Node):
                 )
                 self.health_file.flush()
 
+    def defer(self, pending, capacity, key, value, header, kind, received):
+        if not self.get_parameter("use_sim_time").value:
+            self.diagnostic(header, "capture ahead of ROS clock")
+            return
+        self.queue_pending(pending, capacity, key, value)
+        self.diagnostic(
+            header, f"{kind} awaiting ROS clock", original_receipt_ros_ns=received
+        )
+
+    def queue_pending(self, pending, capacity, key, value):
+        if key not in pending and len(pending) >= capacity:
+            old = pending.pop(min(pending))
+            self.diagnostic(old[0], "pending observation queue overflow")
+        pending[key] = value
+
     def missing(self, h):
         t = ns(h.stamp)
+        received = self.get_clock().now().nanoseconds
+        if t < 0:
+            self.diagnostic(h, "negative acquisition time")
+            return
+        if self.tracker is None:
+            if t > received and not self.get_parameter("use_sim_time").value:
+                self.diagnostic(h, "capture ahead of ROS clock")
+                return
+            self.queue_pending(self.pending_visual, self.sync.capacity, t, (h, t, None))
+            self.diagnostic(h, "deadline awaiting calibration")
+            return
         if h.frame_id != self.frame:
             return
-        received = self.get_clock().now().nanoseconds
-        if received < t:
-            if self.get_parameter("use_sim_time").value:
-                if (
-                    t not in self.pending_gaps
-                    and len(self.pending_gaps) >= self.sync.capacity
-                ):
-                    old = self.pending_gaps.pop(min(self.pending_gaps))
-                    self.diagnostic(old, "pending deadline queue overflow")
-                self.pending_gaps[t] = h
-                self.diagnostic(
-                    h, "deadline awaiting ROS clock", original_receipt_ros_ns=received
-                )
-                return
-            self.diagnostic(h, "capture ahead of ROS clock")
+        self.flush_visual(received)
+        if t in self.pending_visual and self.pending_visual[t][2] is not None:
+            self.diagnostic(h, "missing deadline conflicts with a received pair")
             return
-        self.pending_gaps.pop(t, None)
+        if received < t:
+            self.defer(
+                self.pending_visual,
+                self.sync.capacity,
+                t,
+                (h, t, None),
+                h,
+                "deadline",
+                received,
+            )
+            return
+        self.accept_missing(h, t, received)
+
+    def accept_missing(self, h, t, received):
         if self.tracker and (
             self.tracker.last_timestamp is None or t > self.tracker.last_timestamp
         ):
@@ -438,23 +553,55 @@ class Live(Node):
                 self.rows.writerow([t, received, "", ""])
                 self.manifest.flush()
 
-    def flush_gaps(self, now):
-        for t in sorted(t for t in self.pending_gaps if t <= now):
-            self.missing(self.pending_gaps.pop(t))
+    def flush_visual(self, now):
+        if self.tracker is None:
+            return
+        for t in sorted(self.pending_visual):
+            h, due, observation = self.pending_visual[t]
+            if due > now:
+                continue
+            del self.pending_visual[t]
+            if h.frame_id != self.frame:
+                self.diagnostic(h, "calibration frame mismatch")
+                continue
+            if observation is None:
+                self.accept_missing(h, t, now)
+            else:
+                pair, entered = observation
+                self.accept_pair(pair, entered, now)
 
     def receive(self, kind, msg):
         entered = time.monotonic_ns()
-        self.flush_gaps(self.get_clock().now().nanoseconds)
+        self.flush_visual(self.get_clock().now().nanoseconds)
         if not self.calibration_valid or msg.header.frame_id != self.frame:
             self.diagnostic(msg.header, "awaiting compatible calibration")
             return
         pair = self.sync.push(kind, ns(msg.header.stamp), msg)
         if pair is None:
             return
-        t, offset, rgb, depth = pair
+        t, offset, rgb, _ = pair
         received = self.get_clock().now().nanoseconds
-        if received < max(t, t + offset):
-            self.diagnostic(rgb.header, "capture ahead of ROS clock")
+        due = max(t, t + offset)
+        if received < due:
+            self.defer(
+                self.pending_visual,
+                self.sync.capacity,
+                t,
+                (rgb.header, due, (pair, entered)),
+                rgb.header,
+                "pair",
+                received,
+            )
+            return
+        self.accept_pair(pair, entered, received)
+
+    def accept_pair(self, pair, entered, received):
+        t, offset, rgb, depth = pair
+        if not self.calibration_valid:
+            self.diagnostic(rgb.header, "awaiting compatible calibration")
+            return
+        if self.tracker.last_timestamp is not None and t <= self.tracker.last_timestamp:
+            self.diagnostic(rgb.header, "stale pair")
             return
         if (
             self.tracker.last_timestamp is not None
@@ -479,7 +626,7 @@ class Live(Node):
                 raise ValueError("images do not match calibration")
         except (ValueError, KeyError, cv2.error) as error:
             self.get_logger().warning(str(error))
-            self.missing(rgb.header)
+            self.accept_missing(rgb.header, t, received)
             return
         if self.manifest:
             names = [f"images/{t}-{k}.png" for k in ("rgb", "depth")]
@@ -520,6 +667,16 @@ class Live(Node):
         self.tf.sendTransform(tf)
 
     def destroy_node(self):
+        # The executor has stopped. Account for the final DDS clock update even
+        # when playback ended before the next periodic check.
+        if self.context.ok() and not self.record_failed:
+            now = self.get_clock().now().nanoseconds
+            self.flush_visual(now)
+            self.flush_imus(now)
+        for pending in (self.pending_visual, self.pending_imus):
+            for value in pending.values():
+                self.diagnostic(value[0], "recording ended before ROS clock caught up")
+            pending.clear()
         for stream in (
             self.manifest,
             self.imu_manifest,
