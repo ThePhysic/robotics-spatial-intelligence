@@ -42,7 +42,7 @@ python -m pip install -r requirements.txt
 cmake -S simulation -B build/sim -DCMAKE_BUILD_TYPE=Release
 cmake --build build/sim --parallel
 ctest --test-dir build/sim --output-on-failure
-python -m pytest -q tests slam/test_slam.py evaluation/test_sensor_comparison.py
+python -m pytest -q
 python scripts/flagship.py build/sim/p4-sim work/indoor-native
 build/sim/p4-sim run simulation/scenarios/aerial.cfg work/aerial
 ```

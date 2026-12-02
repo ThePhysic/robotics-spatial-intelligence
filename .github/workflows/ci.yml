@@ -16,7 +16,7 @@ jobs:
       - run: cmake -S simulation -B build/sim -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/sim --parallel 2
       - run: ctest --test-dir build/sim --output-on-failure
-      - run: python -m pytest -q tests slam/test_slam.py evaluation/test_sensor_comparison.py
+      - run: python -m pytest -q
       - run: python scripts/flagship.py build/sim/p4-sim build/run
       - run: python -m integrations.agent execute build/sim/p4-sim build/control advance 1
       - run: docker build -t p4-ros -f robotics/Dockerfile robotics

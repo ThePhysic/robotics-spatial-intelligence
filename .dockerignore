@@ -1,5 +1,6 @@
 **
 !requirements.txt
+!pytest.ini
 !Dockerfile
 !simulation/
 !simulation/**

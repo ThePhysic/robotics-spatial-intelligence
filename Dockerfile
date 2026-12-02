@@ -10,5 +10,6 @@ COPY evaluation evaluation
 COPY integrations integrations
 COPY scripts scripts
 COPY tests tests
+COPY pytest.ini .
 ENV MPLBACKEND=Agg
 CMD ["python","scripts/flagship.py","/usr/local/bin/p4-sim","/out/indoor"]
