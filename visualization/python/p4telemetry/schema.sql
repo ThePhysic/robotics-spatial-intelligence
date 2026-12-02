@@ -1,0 +1,9 @@
+PRAGMA application_id=1345606722;
+PRAGMA user_version=1;
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+INSERT INTO meta VALUES ('state','open');
+CREATE TABLE entities(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, frame TEXT NOT NULL);
+CREATE TABLE samples(seq INTEGER PRIMARY KEY, entity INTEGER NOT NULL REFERENCES entities, capture_ns INTEGER NOT NULL, delivery_ns INTEGER NOT NULL, missing INTEGER NOT NULL, nbytes INTEGER NOT NULL);
+CREATE INDEX temporal ON samples(entity,capture_ns,seq);
+CREATE INDEX timeline ON samples(capture_ns);
+CREATE TABLE chunks(seq INTEGER NOT NULL REFERENCES samples, part INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY(seq,part)) WITHOUT ROWID;

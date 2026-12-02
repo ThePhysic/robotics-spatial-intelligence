@@ -1,0 +1,7 @@
+/target/
+__pycache__/
+*.p4db*
+.venv/
+*.egg-info/
+/build/
+/dist/

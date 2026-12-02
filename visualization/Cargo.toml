@@ -1,0 +1,20 @@
+[package]
+name = "p4-telemetry"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive"] }
+csv = "1.3"
+eframe = { version = "0.27.2", default-features = false, features = ["default_fonts", "wgpu", "x11"] }
+glam = "0.27"
+image = { version = "0.25", default-features = false, features = ["png", "pnm", "jpeg"] }
+pollster = "0.3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wgpu = "0.19"
+
+[dev-dependencies]
+tempfile = "3"
