@@ -28,14 +28,14 @@ def export(observations, output):
             if not r["rgb"]:
                 continue
             t = int(r["capture_ns"])
-            row = dict(
-                recording_id=output.name,
-                rgb_timestamp_ns=t,
-                relative_s=(t - times[0]) / 1e9,
-                delivery_ns=int(r["delivery_ns"]),
-                frame_id="camera_optical",
-                source_manifest_sha256=manifest_sha,
-            )
+            row = {
+                "recording_id": output.name,
+                "rgb_timestamp_ns": t,
+                "relative_s": (t - times[0]) / 1e9,
+                "delivery_ns": int(r["delivery_ns"]),
+                "frame_id": "camera_optical",
+                "source_manifest_sha256": manifest_sha,
+            }
             for kind in ("rgb", "depth"):
                 source = image_path(observations, r[kind])
                 target = images / f"{t}-{kind}{source.suffix}"
@@ -48,9 +48,11 @@ def export(observations, output):
     shutil.copyfile(observations / "calibration.json", work / "calibration.json")
     shutil.copyfile(observations / "frames.csv", work / "source-frames.csv")
     (output / "INCOMPLETE").unlink()
-    return dict(
-        exposures=len(times), scheduled=len(rows), source_manifest_sha256=manifest_sha
-    )
+    return {
+        "exposures": len(times),
+        "scheduled": len(rows),
+        "source_manifest_sha256": manifest_sha,
+    }
 
 
 if __name__ == "__main__":

@@ -20,14 +20,14 @@ from .trajectory import interpolate, poses, rigid_alignment, score
 def report(runs, output):
     output.mkdir(parents=True, exist_ok=True)
     report = {
-        "runtime": dict(
-            python=platform.python_version(),
-            platform=platform.platform(),
-            opencv=cv2.__version__,
-            numpy=np.__version__,
-            scipy=scipy.__version__,
-            architecture=platform.machine(),
-        ),
+        "runtime": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "opencv": cv2.__version__,
+            "numpy": np.__version__,
+            "scipy": scipy.__version__,
+            "architecture": platform.machine(),
+        },
         "protocol": "Every third RGB exposure, <=20 ms one-to-one depth match, complete selected sequences, one run per method; timings include decode and estimation, shared host.",
         "sequences": {},
     }
@@ -36,7 +36,7 @@ def report(runs, output):
     )
     for ax, run in zip(axes[0], runs):
         dataset = json.loads((run / "dataset.json").read_text())
-        data = dict(dataset=dataset)
+        data = {"dataset": dataset}
         report["sequences"][dataset["sequence"]] = data
         truth = poses(run / "reference/trajectory.csv")
         stamps = sorted(truth)

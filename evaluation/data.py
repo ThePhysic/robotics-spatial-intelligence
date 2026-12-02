@@ -84,9 +84,15 @@ def prepare(source, output, family, stride=3):
     (root / "images").mkdir(parents=True)
     (output / "INCOMPLETE").write_text("Dataset import is still in progress.\n")
     (output / "reference").mkdir()
-    calibration = dict(
-        width=640, height=480, fx=fx, fy=fy, cx=cx, cy=cy, depth_scale=5000
-    )
+    calibration = {
+        "width": 640,
+        "height": 480,
+        "fx": fx,
+        "fy": fy,
+        "cx": cx,
+        "cy": cy,
+        "depth_scale": 5000,
+    }
     (root / "calibration.json").write_text(json.dumps(calibration, indent=2))
     if distortion is not None:
         k = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
@@ -127,17 +133,17 @@ def prepare(source, output, family, stride=3):
         POSE,
         ([t, *v] for t, v in ground_truth.items()),
     )
-    metadata = dict(
-        family=family,
-        sequence=source.name,
-        rgb_frames=len(rgb),
-        depth_frames=len(depth),
-        stride=stride,
-        selected=len(stamps),
-        paired=len(pairs),
-        tolerance_ns=20_000_000,
-        rectified=distortion is not None,
-    )
+    metadata = {
+        "family": family,
+        "sequence": source.name,
+        "rgb_frames": len(rgb),
+        "depth_frames": len(depth),
+        "stride": stride,
+        "selected": len(stamps),
+        "paired": len(pairs),
+        "tolerance_ns": 20_000_000,
+        "rectified": distortion is not None,
+    }
     (output / "dataset.json").write_text(json.dumps(metadata, indent=2))
     (output / "INCOMPLETE").unlink()
     return metadata

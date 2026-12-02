@@ -99,17 +99,17 @@ def fetch(family, cache, archive=None):
             with zipfile.ZipFile(archive) as z:
                 for item in z.infolist():
                     if not item.is_dir():
-                        copy(item.filename, lambda: z.open(item))
+                        copy(item.filename, lambda item=item: z.open(item))
         else:
             with tarfile.open(archive) as z:
                 for item in z:
                     if item.isfile():
-                        copy(item.name, lambda: z.extractfile(item))
+                        copy(item.name, lambda item=item: z.extractfile(item))
         for required in ("rgb.txt", "depth.txt", "groundtruth.txt"):
             if not (extracted / required).is_file():
                 raise ValueError(f"archive lacks {required}")
         (extracted / "source.json").write_text(
-            json.dumps(dict(url=url, sha256=digest), indent=2)
+            json.dumps({"url": url, "sha256": digest}, indent=2)
         )
         os.rename(extracted, dest)
     return dest

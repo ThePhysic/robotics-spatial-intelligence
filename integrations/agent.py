@@ -44,12 +44,12 @@ def execute(binary, output, motion, duration_s):
     with tempfile.TemporaryDirectory() as tmp:
         cfg = Path(tmp) / "motion.cfg"
         base = (ROOT / "simulation/scenarios/indoor.cfg").read_text().splitlines()
-        overrides = dict(
-            duration_ms=str((duration_s + 1) * 1000),
-            step_ms="10",
-            fault_duration_ms="0",
-            fault_start_ms="0",
-        )
+        overrides = {
+            "duration_ms": str((duration_s + 1) * 1000),
+            "step_ms": "10",
+            "fault_duration_ms": "0",
+            "fault_start_ms": "0",
+        }
         cfg.write_text(
             "\n".join(
                 k + "=" + overrides[k]

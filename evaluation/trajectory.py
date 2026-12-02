@@ -82,18 +82,18 @@ def score(session, estimate):
             if index == 0 or expected[index - 1] in est:
                 intervals.append([t, t])
             intervals[-1][1] = t
-    result = dict(
-        scheduled=len(expected),
-        estimated=len(est),
-        coverage=len(est) / len(expected),
-        reference_matches=len(matched),
-        untracked_intervals_ns=intervals,
-        ate_se3_rmse_m=None,
-        ate_first_pose_rmse_m=None,
-        rpe_1s_translation_rmse_m=None,
-        rpe_1s_rotation_rmse_deg=None,
-        rpe_pairs=0,
-    )
+    result = {
+        "scheduled": len(expected),
+        "estimated": len(est),
+        "coverage": len(est) / len(expected),
+        "reference_matches": len(matched),
+        "untracked_intervals_ns": intervals,
+        "ate_se3_rmse_m": None,
+        "ate_first_pose_rmse_m": None,
+        "rpe_1s_translation_rmse_m": None,
+        "rpe_1s_rotation_rmse_deg": None,
+        "rpe_pairs": 0,
+    }
     if not matched:
         return result
     times = list(matched)

@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!Dockerfile
+!simulation/
+!simulation/**
+!slam/
+!slam/**
+!evaluation/
+!evaluation/**
+!integrations/
+!integrations/**
+!scripts/
+!scripts/**
+!tests/
+!tests/**
+**/__pycache__/

@@ -1,0 +1,39 @@
+name: Robotics platform
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  robotics:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libbullet-dev
+      - run: python -m pip install -r requirements.txt
+      - run: cmake -S simulation -B build/sim -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/sim --parallel 2
+      - run: ctest --test-dir build/sim --output-on-failure
+      - run: python -m pytest -q tests slam/test_slam.py evaluation/test_sensor_comparison.py
+      - run: python scripts/flagship.py build/sim/p4-sim build/run
+      - run: python -m integrations.agent execute build/sim/p4-sim build/control advance 1
+      - run: docker build -t p4-ros -f robotics/Dockerfile robotics
+      - run: docker run --rm -v "$PWD:/p4" p4-ros python3 -m robotics.transport_check build/run/observations
+      - run: docker run --rm -v "$PWD:/p4" p4-ros python3 -m pytest -q robotics
+  telemetry:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: visualization
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libvulkan-dev mesa-vulkan-drivers
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --bins
+      - run: PYTHONPATH=python python tests/sdk.py target/release/p4
