@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
-from .data import POSE, read_csv
+from .data import POSE, read_csv, require_finalized
 
 
 def poses(path):
@@ -59,6 +59,7 @@ def rigid_alignment(src, dst):
 
 
 def score(session, estimate):
+    require_finalized(session, session / "observations", estimate.parent)
     expected = [
         int(row["capture_ns"]) for row in read_csv(session / "observations/frames.csv")
     ]

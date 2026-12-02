@@ -82,6 +82,9 @@ def image_path(folder, name):
 
 def run(observations, output, **options):
     observations, output = Path(observations).resolve(), Path(output).resolve()
+    for source in (observations, observations.parent):
+        if (source / "INCOMPLETE").exists():
+            raise ValueError(f"incomplete source recording: {source}")
     if output.is_relative_to(observations):
         raise ValueError("output must be separate from input observations")
     camera = read_camera(observations / "calibration.json")

@@ -103,3 +103,27 @@ def test_export_preserves_sensor_times_and_gaps(tmp_path):
         image_path(obs, "../reference/trajectory.csv")
     with pytest.raises(ValueError):
         execute(Path("invalid"), tmp_path / "run", "advance", 9)
+
+
+@pytest.mark.parametrize("marker_in", ["session", "observations"])
+def test_incomplete_sensor_input_creates_no_derived_output(tmp_path, marker_in):
+    from evaluation.baseline import run as baseline
+    from slam.io import run as track
+
+    obs = fixture(tmp_path)
+    marker = (tmp_path if marker_in == "session" else obs) / "INCOMPLETE"
+    marker.touch()
+    for name, consumer in (("slam", track), ("opencv", baseline), ("p3", export)):
+        dest = tmp_path / name
+        with pytest.raises(ValueError, match="incomplete source"):
+            consumer(obs, dest)
+        assert not dest.exists()
+    with pytest.raises(ValueError, match="incomplete source"):
+        score(tmp_path, tmp_path / "estimate/online.csv")
+
+
+def test_incomplete_estimate_excluded_from_scoring(tmp_path):
+    fixture(tmp_path)
+    (tmp_path / "estimate/INCOMPLETE").touch()
+    with pytest.raises(ValueError, match="incomplete source"):
+        score(tmp_path, tmp_path / "estimate/online.csv")

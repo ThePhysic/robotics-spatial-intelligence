@@ -9,10 +9,11 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .data import POSE, image_path, read_csv, table
+from .data import POSE, image_path, read_csv, require_finalized, table
 
 
 def run(observations, output):
+    require_finalized(observations, observations.parent)
     output.mkdir(parents=True, exist_ok=False)
     (output / "INCOMPLETE").write_text("Odometry evaluation in progress.\n")
     cv2.setNumThreads(1)

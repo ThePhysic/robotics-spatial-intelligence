@@ -7,10 +7,11 @@ import os
 import shutil
 from pathlib import Path
 
-from evaluation.data import image_path, read_csv
+from evaluation.data import image_path, read_csv, require_finalized
 
 
 def export(observations, output):
+    require_finalized(observations, observations.parent)
     output.mkdir(parents=True, exist_ok=False)
     (output / "INCOMPLETE").write_text("Sensor export in progress.\n")
     work = output / "work"

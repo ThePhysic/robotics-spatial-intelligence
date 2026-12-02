@@ -13,6 +13,12 @@ POSE = ["capture_ns", "tx", "ty", "tz", "qx", "qy", "qz", "qw"]
 FRAMES = ["capture_ns", "delivery_ns", "rgb", "depth"]
 
 
+def require_finalized(*sources):
+    for source in sources:
+        if (source / "INCOMPLETE").exists():
+            raise ValueError(f"incomplete source recording: {source}")
+
+
 def table(path, fields, rows):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
