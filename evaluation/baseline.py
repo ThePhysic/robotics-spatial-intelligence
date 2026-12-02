@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .data import POSE, image_path, read_csv, require_finalized, table
+from .data import POSE, image_path, read_frames, require_finalized, table
 
 
 def run(observations, output):
@@ -26,7 +26,7 @@ def run(observations, output):
     transform = np.eye(4)
     previous = None
     trajectory, states = [], []
-    for row in read_csv(observations / "frames.csv"):
+    for row in read_frames(observations):
         t = int(row["capture_ns"])
         start = time.perf_counter()
         status = "missing"
@@ -48,7 +48,9 @@ def run(observations, output):
             depth[raw == 0] = np.nan
             current = (image, depth, None)
             if previous is None:
-                valid = True
+                valid = np.any(
+                    (depth > odometry.getMinDepth()) & (depth < odometry.getMaxDepth())
+                )
             else:
                 valid, step = odometry.compute(*previous, *current)
                 if valid:

@@ -1,37 +1,41 @@
 """Bounded simulation observation and motion requests for an optional P8 client."""
 
 import argparse
-import bisect
 import csv
 import json
 import subprocess
 import tempfile
 from pathlib import Path
 
-from evaluation.data import read_csv
+from evaluation.data import paired_schedule, read_csv, require_finalized
+from evaluation.trajectory import validate_states
 
 ROOT = Path(__file__).resolve().parents[1]
 MOTIONS = {"stop": (0.0, 0.0), "advance": (0.16, 0.0), "turn": (0.0, 0.35)}
 
 
 def observe(run, stamp):
-    result = {"query_ns": stamp}
-    for name, filename in [
-        ("tracking", "estimate/states.csv"),
-        ("pose", "estimate/online.csv"),
-        ("camera", "observations/frames.csv"),
-        ("keyframe", "estimate/keyframes.csv"),
-    ]:
-        rows = read_csv(run / filename)
-        times = [int(row["capture_ns"]) for row in rows]
-        index = bisect.bisect_right(times, stamp) - 1
-        result[name] = rows[index] if index >= 0 else None
-    if not result["tracking"] or result["tracking"]["state"] not in {
-        "tracking",
-        "relocalized",
-        "degraded",
-    }:
-        result["pose"] = None
+    observations, estimates = run / "observations", run / "estimate"
+    require_finalized(run, observations, estimates)
+    frames, _ = paired_schedule(observations)
+    states = read_csv(estimates / "states.csv")
+    online = {int(r["capture_ns"]): r for r in read_csv(estimates / "online.csv")}
+    validate_states(states, [int(r["capture_ns"]) for r in frames], online)
+    keyframes = {int(r["capture_ns"]) for r in read_csv(estimates / "keyframes.csv")}
+    if not keyframes <= online.keys():
+        raise ValueError("keyframe has no online pose")
+    camera = next((r for r in reversed(frames) if int(r["delivery_ns"]) <= stamp), None)
+    result = dict(
+        query_ns=stamp, tracking=None, pose=None, camera=camera, keyframe=None
+    )
+    for frame, state in zip(frames, states):
+        # Offline tracking processes captures in order and may be waiting for an older pair.
+        if int(frame["delivery_ns"]) > stamp:
+            break
+        t = int(frame["capture_ns"])
+        result.update(tracking=state, pose=online.get(t))
+        if t in keyframes:
+            result["keyframe"] = online[t]
     return result
 
 

@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .data import read_csv
-from .trajectory import interpolate, poses, score
+from .data import read_csv, read_frames
+from .trajectory import interpolate, poses, score, validate_states
 
 
 def distribution(values):
@@ -135,7 +135,7 @@ def compare_session(session, estimate):
     if (estimate / "INCOMPLETE").exists():
         raise ValueError("estimate is incomplete")
     observations = session / "observations"
-    frames = read_csv(observations / "frames.csv")
+    frames = read_frames(observations)
     stamps = [int(r["capture_ns"]) for r in frames]
     meta_file = session / "dataset.json"
     meta = json.loads(meta_file.read_text()) if meta_file.is_file() else None
@@ -148,11 +148,8 @@ def compare_session(session, estimate):
     metrics = score(session, traj)
     valid_stamps = poses(traj).keys()
     paired = {int(r["capture_ns"]) for r in frames if r["rgb"] and r["depth"]}
-    if not valid_stamps <= paired:
-        raise ValueError("estimate published for missing sensor pair")
     states = read_csv(estimate / "states.csv")
-    if [int(r["capture_ns"]) for r in states] != stamps:
-        raise ValueError("state trace differs from the acquisition timeline")
+    validate_states(states, stamps, valid_stamps)
     compute = [
         float(r["processing_ms"])
         for r in states

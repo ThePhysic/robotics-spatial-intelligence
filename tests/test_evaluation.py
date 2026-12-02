@@ -127,3 +127,81 @@ def test_incomplete_estimate_excluded_from_scoring(tmp_path):
     (tmp_path / "estimate/INCOMPLETE").touch()
     with pytest.raises(ValueError, match="incomplete source"):
         score(tmp_path, tmp_path / "estimate/online.csv")
+
+
+def test_bonn_pose_reference_policy_applies_at_scoring_entry_point(tmp_path):
+    fixture(tmp_path)
+    (tmp_path / "dataset.json").write_text('{"family":"bonn"}')
+    result = score(tmp_path, tmp_path / "estimate/online.csv")
+    assert result["ate_se3_rmse_m"] < 1e-12
+    assert result["ate_first_pose_rmse_m"] is None
+    assert result["rpe_1s_translation_rmse_m"] is None
+    assert result["rpe_1s_rotation_rmse_deg"] is None and result["rpe_pairs"] == 0
+
+
+def test_score_rejects_pose_during_camera_interruption(tmp_path):
+    fixture(tmp_path)
+    with pytest.raises(ValueError, match="lacks a scheduled RGB-D pair"):
+        score(tmp_path, tmp_path / "reference/trajectory.csv")
+
+
+def test_agent_replay_waits_for_delivery_and_uses_online_keyframe(tmp_path):
+    obs = fixture(tmp_path)
+    from evaluation.data import read_csv
+
+    rows = read_csv(obs / "frames.csv")
+    rows[0]["delivery_ns"] = str(2_500_000_000)
+    table(obs / "frames.csv", FRAMES, ([r[k] for k in FRAMES] for r in rows))
+    changed = [0, 12345, 0, 0, 0, 0, 0, 1]
+    table(tmp_path / "estimate/keyframes.csv", POSE, [changed])
+    assert observe(tmp_path, 0)["camera"] is None
+    waiting = observe(tmp_path, 1_500_000_000)
+    assert waiting["camera"]["capture_ns"] == "1000000000"
+    assert waiting["tracking"] is waiting["keyframe"] is waiting["pose"] is None
+    lost = observe(tmp_path, 2_500_000_000)
+    assert lost["tracking"]["state"] == "lost" and lost["pose"] is None
+    assert float(lost["keyframe"]["tx"]) == 0
+
+
+def test_export_preserves_independent_depth_and_legacy_availability(tmp_path):
+    obs = fixture(tmp_path)
+    (obs / "im.png").write_bytes(b"rgb")
+    (obs / "z.png").write_bytes(b"depth")
+    (obs / "calibration.json").write_text("{}")
+    (obs / "session.json").write_text('{"optical_frame":"front_optical"}')
+    table(
+        obs / "association.csv",
+        ["capture_ns", "depth_ns", "offset_ns"],
+        [(t, t + 17, 17) for t in [0, 10**9, 3 * 10**9]],
+    )
+    bundle = tmp_path / "bundle"
+    export(obs, bundle)
+    entry = json.loads((bundle / "work/tum-sensors.jsonl").read_text().splitlines()[0])
+    assert entry["depth_timestamp_ns"] == entry["delivery_ns"] == 17
+    assert entry["frame_id"] == "front_optical"
+    (bundle / entry["rgb_path"]).write_bytes(b"changed")
+    assert (obs / "im.png").read_bytes() == b"rgb"
+
+
+def test_baseline_starts_only_on_an_observed_depth(tmp_path):
+    import cv2
+    from evaluation.baseline import run
+    from evaluation.data import read_csv
+
+    obs = fixture(tmp_path)
+    (obs / "calibration.json").write_text(
+        json.dumps(
+            dict(fx=100, fy=100, cx=48, cy=32, depth_scale=1000, width=96, height=64)
+        )
+    )
+    assert cv2.imwrite(str(obs / "im.png"), np.zeros((64, 96), np.uint8))
+    assert cv2.imwrite(str(obs / "z.png"), np.zeros((64, 96), np.uint16))
+    assert cv2.imwrite(str(obs / "measured.png"), np.full((64, 96), 1200, np.uint16))
+    table(
+        obs / "frames.csv",
+        FRAMES,
+        [[0, 0, "im.png", "z.png"], [1, 1, "im.png", "measured.png"]],
+    )
+    dest = tmp_path / "baseline"
+    run(obs, dest)
+    assert [r["capture_ns"] for r in read_csv(dest / "trajectory.csv")] == ["1"]

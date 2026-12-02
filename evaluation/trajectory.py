@@ -8,7 +8,22 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
-from .data import POSE, read_csv, require_finalized
+from .data import POSE, read_csv, read_frames, require_finalized
+
+LOCALIZED = {"tracking", "degraded", "relocalized"}
+
+
+def validate_states(states, schedule, pose_times):
+    if [int(s["capture_ns"]) for s in states] != schedule:
+        raise ValueError("tracking states disagree with the acquisition timeline")
+    if any(
+        s["state"] not in LOCALIZED | {"initializing", "lost", "missing"}
+        for s in states
+    ):
+        raise ValueError("unknown tracking state")
+    supported = {int(s["capture_ns"]) for s in states if s["state"] in LOCALIZED}
+    if supported != set(pose_times):
+        raise ValueError("tracking states disagree with emitted poses")
 
 
 def poses(path):
@@ -60,19 +75,13 @@ def rigid_alignment(src, dst):
 
 def score(session, estimate):
     require_finalized(session, session / "observations", estimate.parent)
-    expected = [
-        int(row["capture_ns"]) for row in read_csv(session / "observations/frames.csv")
-    ]
-    if (
-        not expected
-        or len(set(expected)) != len(expected)
-        or expected != sorted(expected)
-    ):
-        raise ValueError("capture timestamps must be unique and increasing")
+    frames = read_frames(session / "observations")
+    expected = [int(r["capture_ns"]) for r in frames]
     ref = poses(session / "reference/trajectory.csv")
     est = poses(estimate)
-    if not est.keys() <= set(expected):
-        raise ValueError("unexpected estimate timestamp")
+    paired = {int(r["capture_ns"]) for r in frames if r["rgb"] and r["depth"]}
+    if not est.keys() <= paired:
+        raise ValueError("estimate timestamp lacks a scheduled RGB-D pair")
     clocks = sorted(ref)
     matched = {
         t: p for t in sorted(est) if (p := interpolate(ref, clocks, t)) is not None
@@ -95,15 +104,20 @@ def score(session, estimate):
         "rpe_1s_rotation_rmse_deg": None,
         "rpe_pairs": 0,
     }
+    metadata = session / "dataset.json"
+    marker_reference = (
+        metadata.exists() and json.loads(metadata.read_text())["family"] == "bonn"
+    )
+    if marker_reference:
+        result["orientation_reference"] = (
+            "Aligned camera and marker positions only. An unverified marker-to-camera "
+            "extrinsic leaves a possible position offset and precludes optical pose errors."
+        )
     if not matched:
         return result
     times = list(matched)
     x = np.stack([est[t][:3, 3] for t in times])
     y = np.stack([matched[t][:3, 3] for t in times])
-    first = matched[times[0]] @ np.linalg.inv(est[times[0]])
-    result["ate_first_pose_rmse_m"] = rms(
-        np.linalg.norm(x @ first[:3, :3].T + first[:3, 3] - y, axis=1)
-    )
     if (
         len(times) >= 3
         and min(np.linalg.matrix_rank(z - z.mean(axis=0), tol=1e-8) for z in (x, y))
@@ -111,6 +125,12 @@ def score(session, estimate):
     ):
         rot, tr = rigid_alignment(x, y)
         result["ate_se3_rmse_m"] = rms(np.linalg.norm(x @ rot.T + tr - y, axis=1))
+    if marker_reference:
+        return result
+    first = matched[times[0]] @ np.linalg.inv(est[times[0]])
+    result["ate_first_pose_rmse_m"] = rms(
+        np.linalg.norm(x @ first[:3, :3].T + first[:3, 3] - y, axis=1)
+    )
     lengths, angles = [], []
     for t in times:
         target = t + 1_000_000_000

@@ -9,25 +9,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from evaluation.data import read_csv
-from evaluation.trajectory import score
+from evaluation.data import read_csv, read_frames
+from evaluation.trajectory import poses, score, validate_states
+from slam.loop_validation import evaluate
 
 
 def evidence(run):
     estimate = run / "estimate"
-    frames = read_csv(run / "observations/frames.csv")
+    frames = read_frames(run / "observations")
     states = read_csv(estimate / "states.csv")
-    if [r["capture_ns"] for r in states] != [r["capture_ns"] for r in frames]:
-        raise ValueError("state coverage differs from input schedule")
-    missing = {r["capture_ns"] for r in frames if not r["rgb"]}
+    schedule = [int(r["capture_ns"]) for r in frames]
+    for name in ("online.csv", "trajectory.csv"):
+        validate_states(states, schedule, poses(estimate / name))
+    missing = {r["capture_ns"] for r in frames if not (r["rgb"] and r["depth"])}
     lost = {r["capture_ns"] for r in states if r["state"] == "lost"}
     recovered = [int(r["capture_ns"]) for r in states if r["state"] == "relocalized"]
     loops = read_csv(estimate / "loops.csv")
-    captures = {r["capture_ns"] for r in read_csv(estimate / "trajectory.csv")}
-    if not missing or missing & captures or not missing <= lost:
+    if not missing or not missing <= lost:
         raise ValueError("injected dropout must be reported without a pose")
     if not any(t > max(map(int, missing)) for t in recovered) or not loops:
         raise ValueError("flagship did not demonstrate a recovery and a verified loop")
+    validation = evaluate(run, estimate)
+    if not validation["covered_revisit_keyframes"]:
+        raise ValueError("no verified constraint matched a reference-defined revisit")
     return {
         "scenario": "indoor",
         "missing_capture_ns": sorted(map(int, missing)),
@@ -35,6 +39,8 @@ def evidence(run):
         "verified_loops": loops,
         "final": score(run, estimate / "trajectory.csv"),
         "online": score(run, estimate / "online.csv"),
+        "tracking": json.loads((estimate / "summary.json").read_text()),
+        "loop_validation": validation,
     }
 
 

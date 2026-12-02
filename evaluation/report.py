@@ -13,8 +13,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import scipy
 
-from .data import read_csv
-from .trajectory import interpolate, poses, rigid_alignment, score
+from .data import read_csv, read_frames
+from .trajectory import interpolate, poses, rigid_alignment, score, validate_states
 
 
 def report(runs, output):
@@ -28,7 +28,7 @@ def report(runs, output):
             "scipy": scipy.__version__,
             "architecture": platform.machine(),
         },
-        "protocol": "Every third RGB exposure, <=20 ms one-to-one depth match, complete selected sequences, one run per method; timings include decode and estimation, shared host.",
+        "protocol": "Complete selected sequences with one-to-one RGB-D matching. Each dataset entry records the stride and tolerance. Processing times include decode and estimation.",
         "sequences": {},
     }
     fig, axes = plt.subplots(
@@ -36,17 +36,18 @@ def report(runs, output):
     )
     for ax, run in zip(axes[0], runs):
         dataset = json.loads((run / "dataset.json").read_text())
+        if dataset["sequence"] in report["sequences"]:
+            raise ValueError(f"duplicate sequence {dataset['sequence']}")
         data = {"dataset": dataset}
         report["sequences"][dataset["sequence"]] = data
         truth = poses(run / "reference/trajectory.csv")
         stamps = sorted(truth)
-        expected = [
-            int(r["capture_ns"]) for r in read_csv(run / "observations/frames.csv")
-        ]
+        expected = [int(r["capture_ns"]) for r in read_frames(run / "observations")]
         line = np.array(
             [truth[t][:2, 3] for t in stamps if expected[0] <= t <= expected[-1]]
         )
-        ax.plot(*line.T, c="#646a73", lw=1.5, label="Motion capture")
+        if len(line):
+            ax.plot(*line.T, c="#646a73", lw=1.5, label="Motion capture")
         for method, color, label in [
             ("baseline", "#bf671c", "OpenCV RGB-D ICP"),
             ("estimate", "#13688a", "P4"),
@@ -54,32 +55,22 @@ def report(runs, output):
             filename = run / method / "trajectory.csv"
             result = score(run, filename)
             states = read_csv(run / method / "states.csv")
-            elapsed = [float(r["processing_ms"]) for r in states]
+            trajectory = poses(filename)
+            validate_states(states, expected, trajectory)
+            elapsed = np.array([float(r["processing_ms"]) for r in states])
+            if not np.isfinite(elapsed).all() or np.any(elapsed < 0):
+                raise ValueError("invalid processing time")
             result["processing_ms"] = {
                 "median": float(np.median(elapsed)),
                 "p95": float(np.percentile(elapsed, 95)),
             }
-            if dataset["family"] == "bonn":
-                # The published physical marker-to-optical transform mixes scaling and rotation.
-                # Its marker origins support aligned positional ATE. Avoid an unvalidated optical RPE.
-                for field in [
-                    "ate_first_pose_rmse_m",
-                    "rpe_1s_translation_rmse_m",
-                    "rpe_1s_rotation_rmse_deg",
-                    "rpe_pairs",
-                ]:
-                    result.pop(field, None)
-                result["orientation_reference"] = (
-                    "Marker-to-optical extrinsics unverified; position alignment only."
-                )
             data[method] = result
-            trajectory = poses(filename)
             ref = {
                 t: p
                 for t in trajectory
                 if (p := interpolate(truth, stamps, t)) is not None
             }
-            if len(ref) >= 3:
+            if result["ate_se3_rmse_m"] is not None:
                 x = np.array([trajectory[t][:3, 3] for t in ref])
                 y = np.array([ref[t][:3, 3] for t in ref])
                 rot, tr = rigid_alignment(x, y)

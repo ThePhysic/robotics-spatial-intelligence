@@ -1,6 +1,6 @@
 # Reproduce the public-sequence comparison
 
-Use Python 3.12 and install the root requirements. Both workloads span the full source recording with every third RGB timestamp selected before association. An absent depth match is an explicit gap. The association limit is 20 ms, depth frames are used once, and the adapter records actual skew. Delivery is set equal to acquisition for these archives because transport timing is unavailable.
+Use Python 3.12 and install the root requirements. Both workloads span the full source recording with every third RGB timestamp selected before association. An absent depth match is an explicit gap. The association limit is 20 ms, depth frames are used once, and the adapter records actual skew. Logical pair availability uses the later RGB or depth acquisition. The archives have no transport timestamps. Readers of legacy public manifests reconstruct this bound from the association table.
 
 | Recording | Why it is here | Input geometry |
 |---|---|---|
@@ -25,6 +25,6 @@ An existing author-provided archive can be passed to the fetch command with `--a
 
 ## Trajectory metrics
 
-The evaluator interpolates translation linearly and rotation with SLERP between bracketing reference measurements up to 50 ms apart. It never extrapolates. The first row at a repeated TUM motion-capture timestamp wins. Rigid least-squares alignment uses a proper rotation and translation without scale fitting. ATE is the RMS Euclidean error for matched estimated positions. Orientations are available for first-pose alignment and endpoint-relative error on the simulator and TUM. The one-second RPE pairs endpoints within 50 ms of the target interval. An endpoint pair may span a recovery. The main Bonn report uses aligned position error because the marker-to-optical orientation has not been independently validated.
+The evaluator interpolates translation linearly and rotation with SLERP between bracketing reference measurements up to 50 ms apart. It never extrapolates. The first row at a repeated TUM motion-capture timestamp wins. Rigid least-squares alignment uses a proper rotation and translation without scale fitting. ATE is the RMS Euclidean error for matched estimated positions. Orientations are available for first-pose alignment and endpoint-relative error on the simulator and TUM. The one-second RPE pairs endpoints within 50 ms of the target interval. An endpoint pair may span a recovery. Bonn scores use aligned camera and marker positions. The unverified marker-to-camera extrinsic leaves a possible lever-arm error and prevents a camera-frame relative-pose comparison.
 
 Each method is scored over its own supported poses. Check the sample counts, coverage and untracked intervals before comparing errors across methods. Processing times cover decode and the per-frame algorithm call on one shared Windows workstation. They exclude upstream acquisition, sensor delay, recording finalization and presentation. System-level latency uses both clocks only when capture and processing timestamps share a calibrated clock domain. [Machine-readable measurements](../reports/public-evaluation.json)
