@@ -53,6 +53,8 @@ On the seeded 23.5 s indoor route, the estimator returned 230 of 236 poses. Four
 
 Three independent runs per vehicle produced identical output file hashes on the tested Bullet build. The indoor simulation advanced at a median 8.16 simulated seconds per wall second with temporary memory-backed storage. Image tile culling reduced the eight-view median rendering time from 87.65 to 69.12 ms with matching pixels. In a separate three-keyframe optimization test, batched reprojection residuals reduced median solve time from 250 to 90 ms. [Simulation evidence](simulation/reports/dynamics.json) · [Renderer timings](simulation/reports/render.csv) · [Bundle-adjustment profile](slam/results/window-profile.json)
 
+The desktop viewer opened an 808,734,720-byte recording at 148,332 KiB peak resident memory. On the 95 MB flagship recording, warm random IMU lookups took 5.00 µs median using the temporal index and 477.80 µs using a forced table scan. A synchronized image, spatial and time-series snapshot took 11.58 ms median. These measurements used a local Linux filesystem under WSL 2. [Viewer measurements and workloads](visualization/benchmarks/README.md)
+
 The two public sequences exposed different failure patterns. P4 produced estimates for 146 of 147 selected exposures in the Bonn balloon scene and 97 of 409 on the TUM Pioneer robot. The latter includes 130 exposures without a depth match inside 20 ms. The figure plots only supported positions and shows coverage for both P4 and the OpenCV RGB-D ICP baseline. [Reproduction and alignment method](docs/evaluation.md) · [Sequence-level results and lost intervals](reports/public-evaluation.json)
 
 ![Projected motion-capture, P4 and baseline positions on the TUM and Bonn recordings](reports/public-trajectories.png)
