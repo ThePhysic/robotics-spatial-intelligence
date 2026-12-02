@@ -25,9 +25,13 @@ def observe(run, stamp):
     if not keyframes <= online.keys():
         raise ValueError("keyframe has no online pose")
     camera = next((r for r in reversed(frames) if int(r["delivery_ns"]) <= stamp), None)
-    result = dict(
-        query_ns=stamp, tracking=None, pose=None, camera=camera, keyframe=None
-    )
+    result = {
+        "query_ns": stamp,
+        "tracking": None,
+        "pose": None,
+        "camera": camera,
+        "keyframe": None,
+    }
     for frame, state in zip(frames, states):
         # Offline tracking processes captures in order and may be waiting for an older pair.
         if int(frame["delivery_ns"]) > stamp:

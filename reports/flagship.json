@@ -115,7 +115,41 @@
     "landmarks": 18500,
     "loop_closures": 4,
     "bundle_adjustments": 12,
-    "median_ms": 51.2618999928236,
-    "p95_ms": 325.947999896016
+    "median_ms": 79.80464992579073,
+    "p95_ms": 371.5275500435382
+  },
+  "loop_validation": {
+    "emitted": 4,
+    "accurate": 4,
+    "precision": 1.0,
+    "revisit_keyframes": 9,
+    "covered_revisit_keyframes": 3,
+    "revisit_keyframe_recall": 0.3333333333333333,
+    "errors": [
+      {
+        "capture_ns": 17400000000,
+        "matched_ns": 2400000000,
+        "translation_error_m": 0.02530627224339398,
+        "rotation_error_deg": 0.4000672924550162
+      },
+      {
+        "capture_ns": 19100000000,
+        "matched_ns": 2400000000,
+        "translation_error_m": 0.01171532014373854,
+        "rotation_error_deg": 0.19808025925602699
+      },
+      {
+        "capture_ns": 20900000000,
+        "matched_ns": 4400000000,
+        "translation_error_m": 0.004412293083415546,
+        "rotation_error_deg": 0.07928500104681983
+      },
+      {
+        "capture_ns": 22700000000,
+        "matched_ns": 6100000000,
+        "translation_error_m": 0.004746051005533533,
+        "rotation_error_deg": 0.05905508843035626
+      }
+    ]
   }
 }

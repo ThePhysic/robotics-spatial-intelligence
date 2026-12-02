@@ -1,7 +1,6 @@
 """Run OpenCV dense photometric + ICP odometry with the same visual inputs."""
 
 import argparse
-import json
 import time
 from pathlib import Path
 
@@ -9,20 +8,19 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from slam.io import read_camera
+
 from .data import POSE, image_path, read_frames, require_finalized, table
 
 
 def run(observations, output):
     require_finalized(observations, observations.parent)
+    camera = read_camera(observations / "calibration.json")
     output.mkdir(parents=True, exist_ok=False)
     (output / "INCOMPLETE").write_text("Odometry evaluation in progress.\n")
     cv2.setNumThreads(1)
     cv2.setRNGSeed(17)
-    k = json.loads((observations / "calibration.json").read_text())
-    matrix = np.array(
-        [[k["fx"], 0, k["cx"]], [0, k["fy"], k["cy"]], [0, 0, 1]], dtype=np.float32
-    )
-    odometry = cv2.rgbd.RgbdICPOdometry_create(matrix)
+    odometry = cv2.rgbd.RgbdICPOdometry_create(camera.matrix.astype(np.float32))
     transform = np.eye(4)
     previous = None
     trajectory, states = [], []
@@ -42,9 +40,10 @@ def run(observations, output):
                 or raw is None
                 or raw.dtype != np.uint16
                 or raw.shape != image.shape
+                or raw.shape != (camera.height, camera.width)
             ):
                 raise ValueError("expected aligned grayscale and metric uint16 depth")
-            depth = raw.astype(np.float32) / k["depth_scale"]
+            depth = raw.astype(np.float32) / camera.depth_scale
             depth[raw == 0] = np.nan
             current = (image, depth, None)
             if previous is None:

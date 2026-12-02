@@ -7,7 +7,7 @@
     "scipy": "1.18.1",
     "architecture": "AMD64"
   },
-  "protocol": "Every third RGB exposure, <=20 ms one-to-one depth match, complete selected sequences, one run per method; timings include decode and estimation, shared host.",
+  "protocol": "Complete selected sequences with one-to-one RGB-D matching. Each dataset entry records the stride and tolerance. Processing times include decode and estimation.",
   "sequences": {
     "rgbd_dataset_freiburg2_pioneer_360": {
       "dataset": {
@@ -19,6 +19,7 @@
         "selected": 409,
         "paired": 279,
         "tolerance_ns": 20000000,
+        "delivery_clock": "Earliest logical pair availability at the later exposure. Transport time is unknown.",
         "rectified": false
       },
       "baseline": {
@@ -366,8 +367,8 @@
         "rpe_1s_rotation_rmse_deg": 13.950195621987662,
         "rpe_pairs": 96,
         "processing_ms": {
-          "median": 107.70009993575513,
-          "p95": 124.51603999361396
+          "median": 132.0510997902602,
+          "p95": 192.6725800614804
         }
       },
       "estimate": {
@@ -513,14 +514,14 @@
             1311876872492280000
           ]
         ],
-        "ate_se3_rmse_m": 0.14178578806078873,
-        "ate_first_pose_rmse_m": 0.20424947795797746,
-        "rpe_1s_translation_rmse_m": 0.10799190093431309,
-        "rpe_1s_rotation_rmse_deg": 1.5417977949275103,
+        "ate_se3_rmse_m": 0.14178646937029382,
+        "ate_first_pose_rmse_m": 0.2042452115643025,
+        "rpe_1s_translation_rmse_m": 0.10800728581095712,
+        "rpe_1s_rotation_rmse_deg": 1.542038467563281,
         "rpe_pairs": 33,
         "processing_ms": {
-          "median": 192.96290003694594,
-          "p95": 426.2904999312007
+          "median": 313.1301999092102,
+          "p95": 517.2149800695478
         }
       }
     },
@@ -534,6 +535,7 @@
         "selected": 147,
         "paired": 146,
         "tolerance_ns": 20000000,
+        "delivery_clock": "Earliest logical pair availability at the later exposure. Transport time is unknown.",
         "rectified": true
       },
       "baseline": {
@@ -548,11 +550,15 @@
           ]
         ],
         "ate_se3_rmse_m": 0.3295704904372562,
+        "ate_first_pose_rmse_m": null,
+        "rpe_1s_translation_rmse_m": null,
+        "rpe_1s_rotation_rmse_deg": null,
+        "rpe_pairs": 0,
+        "orientation_reference": "Aligned camera and marker positions only. An unverified marker-to-camera extrinsic leaves a possible position offset and precludes optical pose errors.",
         "processing_ms": {
-          "median": 153.3541998360306,
-          "p95": 178.35287996567783
-        },
-        "orientation_reference": "Marker-to-optical extrinsics unverified; position alignment only."
+          "median": 175.4858000203967,
+          "p95": 225.71313991211355
+        }
       },
       "estimate": {
         "scheduled": 147,
@@ -565,12 +571,16 @@
             1548266469852810000
           ]
         ],
-        "ate_se3_rmse_m": 0.06853325153717722,
+        "ate_se3_rmse_m": 0.06876822667463316,
+        "ate_first_pose_rmse_m": null,
+        "rpe_1s_translation_rmse_m": null,
+        "rpe_1s_rotation_rmse_deg": null,
+        "rpe_pairs": 0,
+        "orientation_reference": "Aligned camera and marker positions only. An unverified marker-to-camera extrinsic leaves a possible position offset and precludes optical pose errors.",
         "processing_ms": {
-          "median": 87.33529993332922,
-          "p95": 239.23032998572975
-        },
-        "orientation_reference": "Marker-to-optical extrinsics unverified; position alignment only."
+          "median": 75.95579978078604,
+          "p95": 207.66424990724715
+        }
       }
     }
   }

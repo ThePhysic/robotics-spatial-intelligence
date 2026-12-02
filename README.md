@@ -4,7 +4,7 @@ A camera-equipped robot drives a loop through a simulated indoor environment. At
 
 ![Native desktop viewer displaying a recorded camera image, spatial map, and diagnostics](visualization/benchmarks/flagship-desktop.png)
 
-To inspect the saved run, download the native viewer recording or its Rerun export. The native recording opens directly in `p4-view`. [Flagship recording release](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v1) · [Technical ownership and role-specific evidence](docs/portfolio.md)
+To inspect the saved run, download the native viewer recording or its Rerun export. The native recording opens directly in `p4-view`. [Flagship recording release](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v2) · [Technical ownership and role-specific evidence](docs/portfolio.md)
 
 | Component | Original engineering | Evidence |
 |---|---|---|
@@ -51,7 +51,7 @@ build/sim/p4-sim run simulation/scenarios/aerial.cfg work/aerial
 
 On the seeded 23.5 s indoor route, the estimator returned 230 of 236 poses. Four geometrically verified loop constraints passed the independent relative-pose check. The corrected trajectory had **2.37 cm** rigid-aligned position RMSE, compared with **3.62 cm** for the poses as published online. Across nine keyframes meeting the reference-defined revisit criterion, three were covered by a verified closure. [Flagship results](reports/flagship.json) · [Loop audit](slam/results/loop-validation.json)
 
-Three independent runs per vehicle produced identical output file hashes on the tested Bullet build. The indoor simulation advanced at a median 8.16 simulated seconds per wall second with temporary memory-backed storage. Image tile culling reduced the eight-view median rendering time from 87.65 to 69.12 ms with matching pixels. In a separate three-keyframe optimization test, batched reprojection residuals reduced median solve time from 250 to 90 ms. [Simulation evidence](simulation/reports/dynamics.json) · [Renderer timings](simulation/reports/render.csv) · [Bundle-adjustment profile](slam/results/window-profile.json)
+Three independent runs per vehicle produced identical output file hashes on the tested Bullet build. The indoor simulation advanced at a median 8.16 simulated seconds per wall second with temporary memory-backed storage. Image tile culling reduced the eight-view median rendering time from 87.65 to 69.12 ms with matching pixels. In a separate three-keyframe optimization test, batched reprojection residuals reduced median solve time from 301 to 103 ms. [Simulation evidence](simulation/reports/dynamics.json) · [Renderer timings](simulation/reports/render.csv) · [Bundle-adjustment profile](slam/results/window-profile.json)
 
 The desktop viewer opened an 808,734,720-byte recording at 148,332 KiB peak resident memory. On the 95 MB flagship recording, warm random IMU lookups took 5.00 µs median using the temporal index and 477.80 µs using a forced table scan. A synchronized image, spatial and time-series snapshot took 11.58 ms median. These measurements used a local Linux filesystem under WSL 2. [Viewer measurements and workloads](visualization/benchmarks/README.md)
 

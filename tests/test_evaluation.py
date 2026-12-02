@@ -185,13 +185,22 @@ def test_export_preserves_independent_depth_and_legacy_availability(tmp_path):
 
 def test_baseline_starts_only_on_an_observed_depth(tmp_path):
     import cv2
+
     from evaluation.baseline import run
     from evaluation.data import read_csv
 
     obs = fixture(tmp_path)
     (obs / "calibration.json").write_text(
         json.dumps(
-            dict(fx=100, fy=100, cx=48, cy=32, depth_scale=1000, width=96, height=64)
+            {
+                "fx": 100,
+                "fy": 100,
+                "cx": 48,
+                "cy": 32,
+                "depth_scale": 1000,
+                "width": 96,
+                "height": 64,
+            }
         )
     )
     assert cv2.imwrite(str(obs / "im.png"), np.zeros((64, 96), np.uint8))

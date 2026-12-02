@@ -76,9 +76,9 @@
     },
     "replay_decode_through_return_valid_pose_ms": {
       "count": 230,
-      "median": 51.43474997021258,
-      "p95": 329.60835989797465,
-      "max": 647.328999824822
+      "median": 80.39420004934072,
+      "p95": 393.0565700400608,
+      "max": 679.4338999316096
     },
     "replay_decode_through_return_failed_pair_ms": null,
     "physical_capture_to_live_pose_ms": null,
@@ -105,7 +105,7 @@
       "observations/calibration.json": "b139212fd3fb64f97d3ea245fdf531593525c0d4fc0920f50e6cc6d22301187b",
       "reference/trajectory.csv": "2f99f9154d95722c9b04f9080c5ae295d233195e95aedfaa6b09826158f5e16a",
       "estimate/trajectory.csv": "c053432a01b828f33fb086e9f44d8df35ee040349d6e8f89b4405804793808a7",
-      "estimate/states.csv": "92d9f377768d5b322dab6a043ddd95282b91687c0e1ffcae9747e771d16aaee5",
+      "estimate/states.csv": "2b34cf60e6dea3d77bc643f4cace7f0154ae875d797634cc706b3bb9442a79bc",
       "scenario.cfg": "40cf4447e8c94a406e3fe6771f7a48ecc7f3422b2f29b88a8f42d172d44519fc"
     }
   },
@@ -172,15 +172,15 @@
     },
     "replay_decode_through_return_valid_pose_ms": {
       "count": 97,
-      "median": 73.1112000066787,
-      "p95": 853.0268200673162,
-      "max": 941.6811999399215
+      "median": 107.32710012234747,
+      "p95": 923.4941600356249,
+      "max": 1159.6054998226464
     },
     "replay_decode_through_return_failed_pair_ms": {
       "count": 182,
-      "median": 285.00540007371455,
-      "p95": 309.4553548377007,
-      "max": 508.4806000813842
+      "median": 348.81510003469884,
+      "p95": 429.751124989707,
+      "max": 618.0454001296312
     },
     "physical_capture_to_live_pose_ms": null,
     "paired_without_pose": 182,
@@ -327,20 +327,20 @@
           1311876872492280000
         ]
       ],
-      "ate_se3_rmse_m": 0.14178578806078873,
-      "ate_first_pose_rmse_m": 0.20424947795797746,
-      "rpe_1s_translation_rmse_m": 0.10799190093431309,
-      "rpe_1s_rotation_rmse_deg": 1.5417977949275103,
+      "ate_se3_rmse_m": 0.14178646937029382,
+      "ate_first_pose_rmse_m": 0.2042452115643025,
+      "rpe_1s_translation_rmse_m": 0.10800728581095712,
+      "rpe_1s_rotation_rmse_deg": 1.542038467563281,
       "rpe_pairs": 33
     },
     "input_sha256": {
-      "observations/frames.csv": "b74727d07ebbac9c6aaad9b23ee19cc7269c5ddd71642c22ddf2ad6d3b52573f",
+      "observations/frames.csv": "33f01cccf4a8751f42eb30eb29335bf8e93431c64967049108b5fcad96cedfbf",
       "observations/calibration.json": "08c4cd8aedb75b7a0c5491deaf6419584553f83f0db1220e6a8c6374d8f91123",
       "reference/trajectory.csv": "4f120a15b8961f728019b1f52b990bfb145173466311270ae299d3aab414a1da",
-      "estimate/trajectory.csv": "e8f0c0c38763d54b66f2ebbfa90145ab8fc07ccb3ab167ac93fc2223f672886f",
-      "estimate/states.csv": "b3ac5d272235a4dfd786277b0def3b429d817ac44f62af183c1d85219ff962a4",
+      "estimate/trajectory.csv": "43ec5e80dd72a7880af3187380014c0e34d88f56cdcb12813481fa0c6ce65f21",
+      "estimate/states.csv": "3fe2b6ed43f1eaeb391211ffa57fdb2e959f27a5dbaf44f88a5e7da0620ef322",
       "observations/association.csv": "4c81f54789e0c380c8b1b738fe5ae390808507ef47d8c719b9591e99b4892aae",
-      "dataset.json": "01c3cdc456c8d7e9aa8619f0f7faae52db08ecd9a545ae8831deafec3534bb1a"
+      "dataset.json": "61594ce68921a5424463526c1072d1d7fcd311f29563ac2e7f0ce3b859cf5fc9"
     }
   },
   "bonn": {
@@ -406,9 +406,9 @@
     },
     "replay_decode_through_return_valid_pose_ms": {
       "count": 146,
-      "median": 87.37634995486587,
-      "p95": 241.90697498852387,
-      "max": 586.5102000534534
+      "median": 75.96684992313385,
+      "p95": 210.18677490064874,
+      "max": 713.9795999974012
     },
     "replay_decode_through_return_failed_pair_ms": null,
     "physical_capture_to_live_pose_ms": null,
@@ -424,20 +424,21 @@
           1548266469852810000
         ]
       ],
-      "ate_se3_rmse_m": 0.06853325153717722,
-      "ate_first_pose_rmse_m": 0.824725588919197,
-      "rpe_1s_translation_rmse_m": 0.3017260851800019,
-      "rpe_1s_rotation_rmse_deg": 18.478623009866496,
-      "rpe_pairs": 136
+      "ate_se3_rmse_m": 0.06876822667463316,
+      "ate_first_pose_rmse_m": null,
+      "rpe_1s_translation_rmse_m": null,
+      "rpe_1s_rotation_rmse_deg": null,
+      "rpe_pairs": 0,
+      "orientation_reference": "Aligned camera and marker positions only. An unverified marker-to-camera extrinsic leaves a possible position offset and precludes optical pose errors."
     },
     "input_sha256": {
-      "observations/frames.csv": "69b1a340ca8e4f3e43f8a998d84adfe6bd9bda7a39168c5689718a22749fa71e",
+      "observations/frames.csv": "efa78044169ee4b17129907c945ad7d8d5739bb6e3ad89f28e86e63f4cddb697",
       "observations/calibration.json": "ad190ba158ccf9e5ae888b292e214802ab3ad0d30cb5082906422670c02699a9",
       "reference/trajectory.csv": "430cc68923ca62b360f3bdf8d38ae473d89fe69e0f1a0fcce5ee3ec450ab7bc4",
-      "estimate/trajectory.csv": "2342e9e9f85dcd7842a0c3a7023646fb30242bec10ebb2f2b7a6b7206b2d32ed",
-      "estimate/states.csv": "bdf5263fa5b17c103a55483fac3c4a75792628f68bf17cfb6fd549381761cd71",
+      "estimate/trajectory.csv": "b13886f36ccb2211c46a918c54810e5c0053144c379d66cb7856b028500c0377",
+      "estimate/states.csv": "c88f813944b6826116b0db803247e3224d089527926e874c2b98848ad7242559",
       "observations/association.csv": "868b0e8c611265fd31c568ad3af49367c0f46eafb9f781e345ff64fbce226dfe",
-      "dataset.json": "60dbc5fa3308f34e9c519f05dc36235a6471ca14e28acb235707616ff594cefc"
+      "dataset.json": "052439428f9ba05a8716e60d9b97767a875b00608590ec007c4937deda80da0f"
     }
   }
 }

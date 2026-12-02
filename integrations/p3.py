@@ -17,7 +17,7 @@ def export(observations, output):
     images = work / "frames"
     images.mkdir(parents=True)
     rows, depth_times = paired_schedule(observations)
-    times = list(sorted(depth_times))
+    times = sorted(depth_times)
     if not times:
         raise ValueError("no camera exposures")
     pts = [round((t - times[0]) / 1e9 * 1000) for t in times]
