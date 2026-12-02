@@ -1,0 +1,118 @@
+{
+  "transport": "ROS 2 Jazzy DDS, SingleThreadedExecutor",
+  "poses_ns": [
+    0,
+    2400000000
+  ],
+  "diagnostics": [
+    [
+      0,
+      "tracking"
+    ],
+    [
+      1800000000,
+      "lost"
+    ],
+    [
+      2400000000,
+      "relocalized"
+    ],
+    [
+      3226551487,
+      "delivery timeout"
+    ]
+  ],
+  "clock_delivery_ns": [
+    1000000,
+    22060849,
+    1800000000,
+    2426551487,
+    3226551487
+  ],
+  "imu_capture_ns": [
+    0
+  ],
+  "transform_ns": [
+    0,
+    2400000000
+  ],
+  "static_mount": [
+    "base_link",
+    "camera_optical"
+  ],
+  "recorded_delivery_ns": [
+    22060849,
+    1800000000,
+    2426551487
+  ],
+  "recorded_frames": 3,
+  "latency_by_capture_ns": {
+    "0": {
+      "pair_offset_ns": 0,
+      "sync_dropped": 0,
+      "capture_to_pair_ros_ns": 22060849,
+      "tracking_wall_ns": 15058948,
+      "pair_callback_to_pose_wall_ns": 19451687,
+      "replay_acquisition_to_pose_observer_wall_ns": 157420903,
+      "replay_dispatch_to_pose_observer_wall_ns": 135190592
+    },
+    "2400000000": {
+      "pair_offset_ns": 0,
+      "sync_dropped": 0,
+      "capture_to_pair_ros_ns": 26551487,
+      "tracking_wall_ns": 77026016,
+      "pair_callback_to_pose_wall_ns": 81026913,
+      "replay_acquisition_to_pose_observer_wall_ns": 214729067,
+      "replay_dispatch_to_pose_observer_wall_ns": 188042053
+    }
+  },
+  "reliable_history_burst": {
+    "1": [
+      7
+    ],
+    "8": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "continuous_cli_replay": {
+    "ros_domain": "103",
+    "input_duration_s": 23.5,
+    "replay_speed": 1.0,
+    "wall_s_including_process_start_and_discovery": 28.853807448000225,
+    "scheduled_captures": 236,
+    "source_images": 230,
+    "recorded_images": 230,
+    "recorded_missing_deadlines": 6,
+    "source_deadlines_without_record": 0,
+    "poses": 230,
+    "scheduled_pose_coverage": 0.9745762711864406,
+    "imu_samples_recorded": 790,
+    "diagnostic_counts": {
+      "tracking": 229,
+      "invalid IMU value or clock": 172,
+      "lost": 6,
+      "relocalized": 1
+    },
+    "pose_timing_p50_p95_ms": {
+      "capture_to_pair_ros_ns": [
+        41.0,
+        221.79445635
+      ],
+      "tracking_wall_ns": [
+        30.5532865,
+        207.1915123499999
+      ],
+      "pair_callback_to_pose_wall_ns": [
+        35.306734,
+        211.7917768499999
+      ]
+    }
+  }
+}

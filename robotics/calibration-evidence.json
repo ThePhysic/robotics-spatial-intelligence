@@ -1,0 +1,81 @@
+{
+  "input": "eight synthetic pinhole board views with zero lens distortion",
+  "opencv": "4.12.0",
+  "expected_px": {
+    "fx": 570.0,
+    "fy": 585.0,
+    "cx": 315.0,
+    "cy": 242.0
+  },
+  "error_px": {
+    "fx": 0.1263471858489993,
+    "fy": 0.28842025877895594,
+    "cx": -1.3935205058236306,
+    "cy": -0.4443353981681071
+  },
+  "fit": {
+    "schema_version": 1,
+    "model": "opencv-pinhole",
+    "width": 640,
+    "height": 480,
+    "fx": 570.126347185849,
+    "fy": 585.288420258779,
+    "cx": 313.60647949417637,
+    "cy": 241.5556646018319,
+    "distortion": [
+      -0.009440470758190463,
+      0.11070589717487773,
+      0.00019737020469057635,
+      -0.0003660799316555888,
+      -0.33911583451502025
+    ],
+    "rms_px": 0.08312385524877272,
+    "square_m": 0.035,
+    "board_inner_corners": [
+      8,
+      6
+    ],
+    "views": [
+      {
+        "name": "board-0.png",
+        "sha256": "7bb05642dece5efc779ca729bcf8c315ffb1890337e4d052cf54ef2d3d554cc9",
+        "rmse_px": 0.08235055953264236
+      },
+      {
+        "name": "board-1.png",
+        "sha256": "358b2837ef745f00f8c30d8025a52f58e5557a3e002593b10386c3a792a1749a",
+        "rmse_px": 0.09068978577852249
+      },
+      {
+        "name": "board-2.png",
+        "sha256": "c93a08cef9e1ba8cf60e4ff3b0224f3d42339c77c4f63de7220fdbfd282f2470",
+        "rmse_px": 0.07953358441591263
+      },
+      {
+        "name": "board-3.png",
+        "sha256": "18743e59b81080425c587a36fe5e668dfbc887c4a57a813fa96e1faf4fde8f6d",
+        "rmse_px": 0.09043227136135101
+      },
+      {
+        "name": "board-4.png",
+        "sha256": "9c06137a6b529286b5f9e83182807d3d144c19b05656c8db4b8c4726f41c4df5",
+        "rmse_px": 0.07596701383590698
+      },
+      {
+        "name": "board-5.png",
+        "sha256": "3f347135ee67ea47f4ed60df2bc5f3a31ba0660625b7d5f3c20a41eb4cd446e5",
+        "rmse_px": 0.07871155440807343
+      },
+      {
+        "name": "board-6.png",
+        "sha256": "2e3140240d69ed73efe062df73e3d1ce4e7813523c232f5c11e0586de215b204",
+        "rmse_px": 0.08243211358785629
+      },
+      {
+        "name": "board-7.png",
+        "sha256": "8094e15049880726b595b11ba3c14a66172a3b8740b52afabaff28dcdf6102ae",
+        "rmse_px": 0.08370097726583481
+      }
+    ]
+  }
+}
