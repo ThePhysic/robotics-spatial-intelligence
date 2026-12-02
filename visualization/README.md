@@ -18,6 +18,8 @@ target/release/p4 serve /tmp/indoor.p4db 8754
 
 Open the loopback URL printed by the last command. Choose a new output path for each pack. For WSL, storing the replay file on the Linux filesystem substantially reduces random I/O latency. Input CSV and images may reside on a Windows drive. The simulator's standardized CSV plus PNG/PNM observations are the native C++ integration boundary. Packing copies the image bytes into the database so the recording can travel independently.
 
+Packing requires finalized inputs. An `INCOMPLETE` marker on the session, observation directory or estimate directory stops packing before output creation. The packer rechecks those locations before marking its SQLite output complete.
+
 The desktop timeline uses signed nanosecond capture time. Play, pause, choose 0.25–4× speed, scrub, set a time range or jump between fault, tracking and verified-loop markers. The camera and spatial view share one loaded timestamp. During a slow seek, the requested and displayed timestamps identify which sample is on screen. The camera inspector shows capture and delivery separately.
 
 In the flagship, seek to **2.0 s** for camera loss, **2.4 s** for relocalization and **17.4 s** for the first geometrically verified loop. Turn off **Online estimates** to inspect the optimized trajectory. **Final map** shows postprocessed landmarks even when looking at earlier footage. Keyframes and loop links use their final corrected poses. Tracks are exact capture-time inliers. An explicit missing camera sample clears the image and its overlay. Estimated trajectory samples are displayed individually so a line cannot bridge a lost interval.
@@ -59,7 +61,7 @@ rerun rrd verify /tmp/indoor.rrd
 rerun /tmp/indoor.rrd
 ```
 
-The exporter preserves capture/delivery timelines, source frame namespaces, RGB/depth images, pinhole calibration, poses, point batches, visual tracks, IMU components, scalar diagnostics and events. Rerun 0.24.1's independent verifier loaded the flagship export. Upstream Rerun contribution status is separate from this interoperability result.
+The exporter pins a finalized SQLite snapshot, writes a temporary RRD, then atomically links the finished file at a new destination. The output filesystem must support hard links. The exporter preserves capture/delivery timelines, source frame namespaces, RGB/depth images, pinhole calibration, poses, point batches, visual tracks, IMU components, scalar diagnostics and events. Rerun 0.24.1's independent verifier loaded the flagship export. Upstream Rerun contribution status is separate from this interoperability result.
 
 ## Verification
 

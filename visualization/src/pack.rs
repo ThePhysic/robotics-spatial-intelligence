@@ -69,7 +69,26 @@ fn image_bytes(obs: &Path, rel: &str) -> Result<Option<Vec<u8>>> {
     );
     Ok(Some(fs::read(path)?))
 }
+fn check_source_finalized(root: &Path) -> Result<()> {
+    for relative in [
+        "INCOMPLETE",
+        "observations/INCOMPLETE",
+        "estimate/INCOMPLETE",
+    ] {
+        let marker = root.join(relative);
+        ensure!(
+            !marker
+                .try_exists()
+                .with_context(|| format!("check {}", marker.display()))?,
+            "source recording is incomplete: {}",
+            marker.display()
+        );
+    }
+    Ok(())
+}
+
 pub fn pack(root: &Path, out: &Path) -> Result<()> {
+    check_source_finalized(root)?;
     let obs = root.join("observations").canonicalize()?;
     let mut w = Writer::create(out)?;
     let rgb = register(&w, "camera/rgb", Kind::Color, "camera_optical")?;
@@ -223,5 +242,6 @@ pub fn pack(root: &Path, out: &Path) -> Result<()> {
     if !points.is_empty() {
         append(&mut w, map, last, json!(points))?;
     }
+    check_source_finalized(root)?;
     w.finish()
 }
