@@ -4,6 +4,8 @@ A camera-equipped robot drives a loop through a simulated indoor environment. At
 
 ![Native desktop viewer displaying a recorded camera image, spatial map, and diagnostics](visualization/benchmarks/flagship-desktop.png)
 
+To inspect the saved run, download the native viewer recording or its Rerun export. The native recording opens directly in `p4-view`. [Flagship recording release](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v1) · [Technical ownership and role-specific evidence](docs/portfolio.md)
+
 | Component | Original engineering | Evidence |
 |---|---|---|
 | C++20 simulator | Integer-time scheduling and control replay, Bullet ground and aerial dynamics, geometric RGB-D rendering, specific-force IMU, seeded faults | [Vehicle models, clocks and experiments](simulation/README.md) |
