@@ -560,6 +560,10 @@ fn main() -> Result<()> {
     }
     let opt = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            supported_backends: p4_telemetry::native_backends(),
+            ..Default::default()
+        },
         viewport: egui::ViewportBuilder::default().with_inner_size([1280., 680.]),
         ..Default::default()
     };

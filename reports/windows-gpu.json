@@ -1,0 +1,40 @@
+{
+  "os": "Windows-11-10.0.26200-SP0",
+  "target": "x86_64-pc-windows-msvc",
+  "profile": "release",
+  "recording": "flagship-v2.p4db",
+  "recording_bytes": 95424512,
+  "recording_sha256": "aa8ee29cfec9ab09e7d763f095bac0b0f0d412612a6b65006aab85a4d42a91d0",
+  "capture_ns": 17400000000,
+  "viewer_sha256": "b4f46467e5e69d8e52df446e0ab2dc8983448752b8c98ae5eb71a096133befbd",
+  "benchmark_binary_sha256": "c27678c359e5fb35bea905931816488df0155e6e6674bf2477609e0a9f750711",
+  "cargo_lock_sha256": "d70d191b24ecbf7d5bc4937afca4992892d2160e6eec0338f823d73b4da6a6af",
+  "smoke": "desktop frame rendered at 17400000000 ns via AdapterInfo { name: \"NVIDIA GeForce RTX 4060 Laptop GPU\", vendor: 4318, device: 10464, device_type: DiscreteGpu, driver: \"\", driver_info: \"\", backend: Dx12 }\ndesktop frame rendered at 17400000000 ns via AdapterInfo { name: \"NVIDIA GeForce RTX 4060 Laptop GPU\", vendor: 4318, device: 10464, device_type: DiscreteGpu, driver: \"\", driver_info: \"\", backend: Dx12 }\ndesktop frame rendered at 17400000000 ns via AdapterInfo { name: \"NVIDIA GeForce RTX 4060 Laptop GPU\", vendor: 4318, device: 10464, device_type: DiscreteGpu, driver: \"\", driver_info: \"\", backend: Dx12 }",
+  "capture": "Captured desktop via AdapterInfo { name: \"NVIDIA GeForce RTX 4060 Laptop GPU\", vendor: 4318, device: 10464, device_type: DiscreteGpu, driver: \"\", driver_info: \"\", backend: Dx12 }",
+  "screenshot": {
+    "width": 2240,
+    "height": 1190,
+    "sampled_colors": 3636,
+    "sha256": "4fdc75f3004389e14456424e7632ba65de280da473e8fa25d8db7c07bfcd3402"
+  },
+  "spatial_microbenchmark": {
+    "adapter": "AdapterInfo { name: \"NVIDIA GeForce RTX 4060 Laptop GPU\", vendor: 4318, device: 10464, device_type: DiscreteGpu, driver: \"\", driver_info: \"\", backend: Dx12 }",
+    "identical_pixels": true,
+    "points": 40000,
+    "redraw_every_update_ms": {
+      "median": 0.462195,
+      "n": 5,
+      "p95": 0.718835
+    },
+    "resolution": [
+      640,
+      480
+    ],
+    "retain_static_viewport_ms": {
+      "median": 0.062265,
+      "n": 5,
+      "p95": 0.1248
+    },
+    "workload": "spatial rendering cost per UI update, four orbits per twenty updates"
+  }
+}

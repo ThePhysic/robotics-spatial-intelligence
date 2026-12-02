@@ -144,7 +144,10 @@ fn pixels(renderer: &Renderer, d: &wgpu::Device, q: &wgpu::Queue) -> Result<Vec<
     Ok(result)
 }
 async fn gpu() -> Result<()> {
-    let inst = wgpu::Instance::default();
+    let inst = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: p4_telemetry::native_backends(),
+        ..Default::default()
+    });
     let adapter = inst
         .request_adapter(&wgpu::RequestAdapterOptions::default())
         .await
