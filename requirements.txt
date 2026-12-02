@@ -1,0 +1,9 @@
+# OpenCV 4 contrib exposes rgbd.RgbdICPOdometry_create.
+numpy>=2.0,<2.3
+scipy>=1.13,<2
+opencv-contrib-python-headless==4.12.0.88
+pytest>=8
+matplotlib>=3.8
+pillow>=10
+av>=14
+psutil>=6
