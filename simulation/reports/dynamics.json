@@ -1,0 +1,59 @@
+{
+  "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "scenarios": {
+    "indoor": {
+      "duration_s": 23.5,
+      "scheduled_frames": 236,
+      "images": 230,
+      "imu_samples": 2351,
+      "camera_delay_ms_min_mean_max": [
+        20.054705,
+        23.965271952173914,
+        27.954226
+      ],
+      "path_length_m": 11.453016338798808,
+      "file_bytes": 88933016,
+      "stationary_accel_z_mean_error_mps2": -0.0011966899866994573,
+      "stationary_accel_z_std_mps2": 0.0021881843508464263,
+      "circular_path_radial_rmse_m": 0.001831426673483501,
+      "lap_return_capture_s": 19.200000000000003,
+      "lap_return_distance_m": 0.021924833316060564,
+      "run_tree_sha256": "9f36ccd202271c846ba86db6e94dbd19b4a4523efd7bddcf961cddab5933a4c9",
+      "wall_s": [
+        2.7347815100001753,
+        3.6152601079993474,
+        2.8814836490000744
+      ],
+      "real_time_factor_median": 8.155520857512037
+    },
+    "aerial": {
+      "duration_s": 8.0,
+      "scheduled_frames": 81,
+      "images": 81,
+      "imu_samples": 801,
+      "camera_delay_ms_min_mean_max": [
+        20.197618,
+        24.303208975308642,
+        27.920898
+      ],
+      "path_length_m": 1.105681228086825,
+      "file_bytes": 31272899,
+      "stationary_accel_z_mean_error_mps2": -0.0011966899866994573,
+      "stationary_accel_z_std_mps2": 0.0021881843508464263,
+      "initial_hover_max_displacement_m": 0.0,
+      "camera_altitude_range_m": [
+        1.12999999523,
+        1.36288034916
+      ],
+      "run_tree_sha256": "d5dcb9bac717d79b18e3205eccae7ba02bd9184133525fbe637768ed97441941",
+      "wall_s": [
+        0.9877196039997216,
+        0.9379677879987867,
+        0.9922038599997904
+      ],
+      "real_time_factor_median": 8.099464633084528
+    }
+  },
+  "cpu": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics"
+}
