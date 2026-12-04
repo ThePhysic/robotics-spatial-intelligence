@@ -1,6 +1,6 @@
 # Recording and multimodal replay
 
-The Rust recorder accepts P4 C++ session output, visual SLAM estimates and SDK observations. The desktop application uses an original wgpu point/line renderer, a bounded asynchronous snapshot loader and an on-disk temporal index. The same recording can be inspected through the Python SDK, a loopback browser viewer or a Rerun export.
+The Rust recorder accepts C++ simulation output, visual SLAM estimates and SDK observations. The desktop application uses an original wgpu point/line renderer, a bounded asynchronous snapshot loader and an on-disk temporal index. The same recording can be inspected through the Python SDK, a loopback browser viewer or a Rerun export. The hosted demo uses the same browser interface and a static derivative of the audited indoor recording. [Hosted replay](https://thephysic.github.io/robotics-spatial-intelligence/) · [Provenance and local preview](../docs/replay.md)
 
 ![Desktop replay at the verified revisit, showing camera correspondences, the aligned trajectories, landmark map and diagnostics](benchmarks/flagship-desktop.png)
 

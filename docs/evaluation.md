@@ -21,7 +21,7 @@ done
 python -m evaluation.report work/tum work/bonn --output work/public-results
 ```
 
-An existing author-provided archive can be passed to the fetch command with `--archive FILE`. The depth pairing runs on the selected timestamps. Coverage uses **every selected exposure**, including an exposure with no matching depth image. The baseline uses OpenCV's dense photometric and ICP odometry with the same pinhole calibration, registered metric depth, default solver settings, a fixed seed, and one OpenCV thread. OpenCV returns destination-from-source; the baseline inverts this increment and composes it onto the last successfully localized frame. It retains that frame when a pair is missing or rejected. P4 explicitly attempts keyframe relocalization after loss. [OpenCV RGB-D odometry](https://docs.opencv.org/4.x/df/ddc/classcv_1_1rgbd_1_1Odometry.html)
+An existing author-provided archive can be passed to the fetch command with `--archive FILE`. The depth pairing runs on the selected timestamps. Coverage uses **every selected exposure**, including an exposure with no matching depth image. The baseline uses OpenCV's dense photometric and ICP odometry with the same pinhole calibration, registered metric depth, default solver settings, a fixed seed, and one OpenCV thread. OpenCV returns destination-from-source; the baseline inverts this increment and composes it onto the last successfully localized frame. It retains that frame when a pair is missing or rejected. The project's estimator explicitly attempts keyframe relocalization after loss. [OpenCV RGB-D odometry](https://docs.opencv.org/4.x/df/ddc/classcv_1_1rgbd_1_1Odometry.html)
 
 ## Trajectory metrics
 

@@ -1,66 +1,79 @@
 # Robotics Spatial Intelligence
 
-A camera-equipped robot drives a loop through a simulated indoor environment. At 1.8 s its camera stops delivering images. Six scheduled exposures are missing, the visual estimator marks tracking lost, and it recovers on the image captured at 2.4 s. Open the Rust viewer at either timestamp to inspect what the camera saw, which features supported a pose, and how the reference and estimate subsequently diverged. [Annotated 23.5-second recording](reports/indoor-loop.mp4) · [Flagship measurements](reports/flagship.json)
+[![Robotics platform CI](https://github.com/ThePhysic/robotics-spatial-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/ThePhysic/robotics-spatial-intelligence/actions/workflows/ci.yml)
+![C++20](https://img.shields.io/badge/simulation-C%2B%2B20-245a81)
+![ROS 2 Jazzy](https://img.shields.io/badge/middleware-ROS%202%20Jazzy-245a81)
+![Rust / wgpu](https://img.shields.io/badge/viewer-Rust%20%2F%20wgpu-077962)
 
-![Native desktop viewer displaying a recorded camera image, spatial map, and diagnostics](reports/windows-gpu-replay.png)
+A camera-equipped robot drives a loop through a simulated indoor environment. At **1.8 s** its camera stops delivering images. Six scheduled exposures are missing, and the visual estimator marks tracking lost. It recovers on the image captured at **2.4 s**. At **17.4 s**, the estimator verifies its first loop against an earlier keyframe.
 
-To inspect the saved run, download the native viewer recording or its Rerun export. The native recording opens directly in `p4-view`. [Flagship recording release](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v2) · [Technical ownership and role-specific evidence](docs/portfolio.md)
+**[Open the interactive replay](https://thephysic.github.io/robotics-spatial-intelligence/)** · [Download the native recording or Rerun export](https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v2) · [Watch the annotated run](reports/indoor-loop.mp4) · [Reproduce locally](docs/quickstart.md)
 
-| Component | Original engineering | Evidence |
-|---|---|---|
-| C++20 simulator | Integer-time scheduling and control replay, Bullet ground and aerial dynamics, geometric RGB-D rendering, specific-force IMU, seeded faults | [Vehicle models, clocks and experiments](simulation/README.md) |
-| Visual SLAM | Metric feature tracking, robust geometric verification, sparse keyframe map, local bundle adjustment, loop constraints and relocalization | [Spatial mathematics and ablations](slam/README.md) |
-| Rust telemetry and viewer | Typed recording, indexed seeks, bounded payload loading, synchronized inspection and a custom wgpu spatial renderer | [Viewer, SDKs and benchmarks](visualization/README.md) |
-| ROS 2 integration | Registered RGB-D and IMU replay, capture and delivery timestamps, live tracking, map transforms and failure diagnostics | [Deployment and calibration](robotics/README.md) · [DDS transport measurements](reports/ros-transport.json) |
+![Native Rust desktop viewer on an RTX 4060, showing RGB feature tracks, a spatial map, trajectories, and telemetry at the first verified loop](reports/windows-gpu-replay.png)
 
-## Run the indoor demonstration
+[Windows GPU capture and setup](reports/windows-gpu.md) · [Linux/WSLg viewer capture](visualization/benchmarks/flagship-desktop.png)
 
-With Docker, run these commands from the checkout. The container builds the C++ simulator against Bullet, executes its native tests, generates the recording and runs the visual estimator. Choose a fresh run directory on each invocation. The following examples use a POSIX shell.
+## Measured results
+
+| System | Result | Measurement boundary |
+| --- | --- | --- |
+| Deterministic simulation | **8.16× real time** median; three runs per vehicle produced identical output hashes | Seeded indoor run on the tested Bullet build with memory-backed output. [Dynamics and repeatability](simulation/reports/dynamics.json) |
+| Indoor RGB-D SLAM | **2.37 cm** rigid-aligned position RMSE after correction; **3.62 cm** online | 230 of 236 scheduled poses. All four emitted loop constraints passed the independent pose check and covered three of nine reference-defined revisit keyframes. [Run and failure intervals](reports/flagship.json) |
+| Temporal indexing | **5.00 µs** indexed vs **477.80 µs** forced scan | Median for 200 paired latest-at-time IMU header queries on the original ~95 MB recording with a warm filesystem cache. [Viewer benchmarks](visualization/benchmarks/README.md) |
+| Desktop memory | **145 MiB peak RSS** for an **808.7 MB** recording | WSL desktop process opened 1,024 uncompressed frames, sought to 30 s, rendered one frame and exited. [Memory workload](visualization/benchmarks/README.md) |
+| Native GPU rendering | **0.452 → 0.082 ms** per UI update | Median spatial pass on RTX 4060 / D3D12, 40,000 points at 640 × 480. Four orbits per 20 updates; identical final pixels. [Hardware results](reports/windows-gpu.md) |
+
+![Three measured before-and-after comparisons for the simulated camera renderer, local bundle adjustment, and native GPU viewport](docs/benchmarks.png)
+
+The simulator chart shows median total wall time for eight 320 × 240 views with matching pixels. The optimizer chart shows seven paired solves of a three-keyframe window with 181 observations. The GPU result times the spatial pass through GPU completion. Full-window and display latency have separate measurement boundaries. [Camera renderer samples](simulation/reports/render.csv) · [Bundle adjustment profile](slam/results/window-profile.json) · [GPU methodology](reports/windows-gpu.md)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  cfg[Seeded scenario and control log] --> sim[C++ clock, Bullet and RGB-D renderer]
+  sim --> obs[Registered RGB-D observations]
+  ros[ROS 2 replay or sensor adapter] --> obs
+  public[Public dataset adapter] --> obs
+  obs --> track[Visual feature tracking]
+  track --> map[Keyframes, bundle adjustment and verified loops]
+  sim --> ref[Isolated reference trajectory]
+  map --> ev[Independent evaluation]
+  ref --> ev
+  obs --> pack[Rust recording and temporal index]
+  map --> pack
+  ref --> pack
+  pack --> view[GPU desktop viewer]
+  pack --> sdk[SDK and browser replay]
+```
+
+| Component | Where to start |
+| --- | --- |
+| C++20 simulator | [Time and event ordering, ground and aerial dynamics, sensor models](simulation/README.md) |
+| Visual SLAM | [Geometric tracking, sparse mapping, nonlinear optimization and ablations](slam/README.md) |
+| Rust telemetry | [Recording, desktop viewer, SDKs and Rerun interoperability](visualization/README.md) |
+| ROS 2 | [Calibration, frame conventions, transport and recording](robotics/README.md) |
+| System interfaces | [Data flow, ground-truth isolation and cross-project integrations](docs/architecture.md) |
+
+## Public dataset evaluation
+
+| Sequence | Estimated / scheduled exposures | Paired RGB-D inputs | Rigid-aligned position RMSE |
+| --- | ---: | ---: | ---: |
+| TUM Freiburg 2 Pioneer 360 | 97 / 409 (23.7%) | 279 | 14.18 cm |
+| Bonn Balloon | 146 / 147 (99.3%) | 146 | 6.88 cm |
+
+TUM includes 130 selected exposures without a matching depth frame and 182 matched pairs without an estimate. Bonn compares aligned camera and motion-capture marker positions because the marker-to-camera extrinsic is unverified. Each method is scored on its own supported samples. The comparison includes the OpenCV RGB-D ICP baseline and all untracked intervals. [Alignment and reproduction](docs/evaluation.md) · [Trajectory plots](reports/public-trajectories.png) · [Sequence-level data](reports/public-evaluation.json)
+
+The estimator uses registered RGB and depth. The IMU is simulated, recorded and displayed as separate telemetry. Public datasets provide independent physical observations. Deployment on a project-operated mobile robot and sustained onboard performance remain unvalidated. ROS 2 replay coverage depends on load. [Sensor comparison](reports/sensor-comparison.md) · [ROS transport measurements](robotics/README.md)
+
+## Run and inspect
+
+The Docker quickstart builds the C++20 simulator, runs its tests, and writes a complete indoor run with camera and IMU data, estimates, isolated reference poses and an evaluation report. From a POSIX shell at the repository root:
 
 ```sh
 mkdir -p work
-docker build -t p4-platform .
-docker run --rm -v "$PWD/work:/out" p4-platform
+docker build -t rsi-platform .
+docker run --rm -v "$PWD/work:/out" rsi-platform
 ```
 
-To inspect the result on a Linux desktop with Rust and a Vulkan-capable graphics driver, build the viewer, pack the session and open it. The viewer can also run on a Mesa software adapter. Build dependencies and the tested graphics configuration are in the viewer guide.
-
-```sh
-cargo build --release --locked --manifest-path visualization/Cargo.toml --bins
-visualization/target/release/p4 pack work/indoor work/indoor.p4db
-visualization/target/release/p4-view work/indoor.p4db
-```
-
-Scrub to **1.8 s** to inspect the outage and **2.4 s** to inspect recovery. Use the loop markers to jump to a verified constraint. The first marker in the recorded workstation run is at **17.4 s**. In the clean Linux container it appeared at **16.9 s**. The capture manifest lists each expected exposure and the estimator emits a pose only for a supported frame.
-
-For native development on Linux, install CMake, a C++20 compiler, Bullet development headers and Python 3.12. The native and container paths use the same scenario and estimator entry points.
-
-```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements.txt
-cmake -S simulation -B build/sim -DCMAKE_BUILD_TYPE=Release
-cmake --build build/sim --parallel
-ctest --test-dir build/sim --output-on-failure
-python -m pytest -q
-python scripts/flagship.py build/sim/p4-sim work/indoor-native
-build/sim/p4-sim run simulation/scenarios/aerial.cfg work/aerial
-```
-
-## What the runs showed
-
-On the seeded 23.5 s indoor route, the estimator returned 230 of 236 poses. Four geometrically verified loop constraints passed the independent relative-pose check. The corrected trajectory had **2.37 cm** rigid-aligned position RMSE, compared with **3.62 cm** for the poses as published online. Across nine keyframes meeting the reference-defined revisit criterion, three were covered by a verified closure. [Flagship results](reports/flagship.json) · [Loop audit](slam/results/loop-validation.json)
-
-Three independent runs per vehicle produced identical output file hashes on the tested Bullet build. The indoor simulation advanced at a median 8.16 simulated seconds per wall second with temporary memory-backed storage. Image tile culling reduced the eight-view median rendering time from 87.65 to 69.12 ms with matching pixels. In a separate three-keyframe optimization test, batched reprojection residuals reduced median solve time from 301 to 103 ms. [Simulation evidence](simulation/reports/dynamics.json) · [Renderer timings](simulation/reports/render.csv) · [Bundle-adjustment profile](slam/results/window-profile.json)
-
-The desktop viewer opened an 808,734,720-byte recording at 148,332 KiB peak resident memory. On the 95 MB flagship recording, warm random IMU lookups took 5.00 µs median using the temporal index and 477.80 µs using a forced table scan. A synchronized image, spatial and time-series snapshot took 11.58 ms median. These measurements used a local Linux filesystem under WSL 2. [Viewer measurements and workloads](visualization/benchmarks/README.md)
-
-The native Windows viewer also rendered the flagship on an NVIDIA RTX 4060 Laptop GPU using Direct3D 12. For a 40,000-point scene at 640×480, reusing the static viewport reduced median spatial rendering cost per update from 0.452 to 0.082 ms. The two paths produced identical final pixels. [Hardware test and screenshot](reports/windows-gpu.md)
-
-The two public sequences exposed different failure patterns. P4 produced estimates for 146 of 147 selected exposures in the Bonn balloon scene and 97 of 409 on the TUM Pioneer robot. The latter includes 130 exposures without a depth match inside 20 ms. The figure plots only supported positions and shows coverage for both P4 and the OpenCV RGB-D ICP baseline. [Reproduction and alignment method](docs/evaluation.md) · [Sequence-level results and lost intervals](reports/public-evaluation.json)
-
-![Projected motion-capture, P4 and baseline positions on the TUM and Bonn recordings](reports/public-trajectories.png)
-
-## Deployment status
-
-The simulator, public recorded robot input, and ROS 2 live-message interface have been exercised. Controlled experiments used a stationary hover and bounded reference motion for the simulated aerial vehicle. Physical mobile-robot deployment, onboard sustained latency, power and thermal performance remain unvalidated. The attached machine supplied laptop webcams and workstation compute. The TUM data supplies independent physical observations for evaluating the estimator. [System boundaries and P3/P8 interfaces](docs/architecture.md) · [Simulation and recorded-sensor comparison](reports/sensor-comparison.md)
+The output is `work/indoor/evaluation.json`. Use the quickstart guide for native builds, viewer installation, estimated disk use and troubleshooting. The hosted replay runs in a browser without a local installation. [Quickstart](docs/quickstart.md) · [Replay and release provenance](docs/replay.md) · [Engineering evidence](docs/portfolio.md) · [Rights and third-party attribution](docs/attribution.md)

@@ -1,6 +1,6 @@
 # Viewer measurements
 
-The tests used Ubuntu 26.04.1 x86-64 on WSL 2, an AMD Ryzen 9 7940HS, Rust 1.100.1, a release build with the committed dependency lock, and a locally stored flagship v2 recording. The 95,424,512-byte recording contains 9,219 samples, including 236 expected RGB-D frames, 2,351 IMU samples and 18,500 final landmarks. Measurements used one Rust snapshot worker, a 4 MiB SQLite read cache and a warm filesystem cache. The desktop screenshot used X11/WSLg and the Mesa 26.0.8 llvmpipe Vulkan software adapter.
+The tests used Ubuntu 26.04.1 x86-64 on WSL 2, an AMD Ryzen 9 7940HS, Rust 1.100.1, a release build with the committed dependency lock, and a locally stored `flagship-v2.p4db` recording from the historical `flagship-v1` release. The 95,424,512-byte recording contains 9,219 samples, including 236 expected RGB-D frames, 2,351 IMU samples and 18,500 final landmarks. Measurements used one Rust snapshot worker, a 4 MiB SQLite read cache and a warm filesystem cache. The desktop screenshot used X11/WSLg and the Mesa 26.0.8 llvmpipe Vulkan software adapter.
 
 | Workload | Baseline | Implemented path | Measurement |
 |---|---:|---:|---|
@@ -31,4 +31,4 @@ target/release/examples/measure large-seeks /tmp/large.p4db
 target/release/p4-view /tmp/indoor.p4db --time 17400000000 --capture /tmp/desktop.png
 ```
 
-[Flagship desktop capture](flagship-desktop.png) shows a verified loop at 17.4 seconds, its matched 2.4-second keyframe, the current image and features, camera timestamps, trajectory comparison, landmarks and signal histories. Chrome 158.0.8127.37 also passed the browser RGB playback, blackout and relocalization interaction test. Rerun 0.24.1 verified the 13,853,977-byte v2 RRD export.
+[Flagship desktop capture](flagship-desktop.png) shows a verified loop at 17.4 seconds, its matched 2.4-second keyframe, the current image and features, camera timestamps, trajectory comparison, landmarks and signal histories. Chrome 158.0.8127.37 also passed the browser RGB playback, blackout and relocalization interaction test. Rerun 0.24.1 verified the 13,853,977-byte historical RRD export. The audited assets and updated native GPU benchmark have separate provenance. [Release records](../../docs/replay.md) · [Native Windows measurement](../../reports/windows-gpu.md)
