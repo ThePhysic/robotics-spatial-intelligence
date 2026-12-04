@@ -1,0 +1,12 @@
+target-version = "py312"
+extend-exclude = ["build", "target", "work"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[lint.per-file-ignores]
+# The ROS fixture skips optional imports before loading them. The scripts make
+# repository packages discoverable when invoked by file path.
+"robotics/test_ros_images.py" = ["E402"]
+"scripts/flagship.py" = ["E402"]
+"scripts/public_benchmark.py" = ["E402"]
