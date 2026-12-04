@@ -19,16 +19,19 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Configure C++ build and static analysis
+        # Clang 18 models Bullet's custom aligned delete as a second free.
+        # AddressSanitizer checks the actual allocation paths during CTest.
         run: >
           cmake -S simulation -B build/sim -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_CXX_FLAGS=-Werror
-          '-DCMAKE_CXX_CLANG_TIDY=clang-tidy-18;--checks=-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*;--warnings-as-errors=*'
+          -DCMAKE_CXX_COMPILER=clang++-18
+          '-DCMAKE_CXX_FLAGS=-Werror -fsanitize=address,undefined -fno-sanitize-recover=all'
+          '-DCMAKE_CXX_CLANG_TIDY=clang-tidy-18;--checks=-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,-clang-analyzer-cplusplus.NewDelete;--warnings-as-errors=*'
       - run: cmake --build build/sim --parallel 2
       - run: ctest --test-dir build/sim --output-on-failure
       - name: Python tests with branch coverage
         run: |
           python -m coverage run --branch --source=evaluation,integrations,slam -m pytest -q
-          python -m coverage report -m --omit='*/test_*.py'
+          python -m coverage report -m --omit='*/test_*.py' --fail-under=60
       - run: python scripts/flagship.py build/sim/p4-sim build/run
       - run: python -m integrations.agent execute build/sim/p4-sim build/control advance 1
       - run: docker build -t p4-ros -f robotics/Dockerfile robotics

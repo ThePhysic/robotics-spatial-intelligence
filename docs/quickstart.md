@@ -35,7 +35,7 @@ build/sim/p4-sim run simulation/scenarios/aerial.cfg work/aerial
 
 ## Native viewer and SDK
 
-Install Rust with rustup and build from `visualization/`, where the toolchain and dependency lockfile are declared. Linux needs X11/XWayland plus working graphics drivers and the `libxkbcommon-dev` and `libvulkan-dev` development packages. Mesa software rendering has been exercised on WSLg. On Windows use the MSVC target, Visual Studio Build Tools with the C++ workload, and a D3D12-capable driver. The native viewer is verified on Linux/WSLg and Windows.
+Install Rust with rustup. The repository root pins Rust 1.100.1 and `visualization/Cargo.lock` pins the viewer dependencies. Linux needs X11/XWayland plus working graphics drivers and the `libxkbcommon-dev` and `libvulkan-dev` development packages. Mesa software rendering has been exercised on WSLg. On Windows use the MSVC target, Visual Studio Build Tools with the C++ workload, and a D3D12-capable driver. The native viewer is verified on Linux/WSLg and Windows.
 
 ```sh
 cd visualization
