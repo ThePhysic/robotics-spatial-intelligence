@@ -18,6 +18,18 @@ fn content(db: &Reader, target: &str) -> Result<(&'static str, Vec<u8>)> {
             include_bytes!("../web/index.html").to_vec(),
         ));
     }
+    if target == "/replay.css" {
+        return Ok((
+            "text/css; charset=utf-8",
+            include_bytes!("../web/replay.css").to_vec(),
+        ));
+    }
+    if target == "/replay.js" {
+        return Ok((
+            "text/javascript; charset=utf-8",
+            include_bytes!("../web/replay.js").to_vec(),
+        ));
+    }
     if target == "/info" {
         let (a, b) = db.bounds()?.unwrap_or((0, 0));
         return Ok((

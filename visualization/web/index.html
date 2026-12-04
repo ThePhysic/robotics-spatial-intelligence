@@ -1,39 +1,60 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>P4 recording inspection</title>
-<style>
-:root{color-scheme:dark;font:16px system-ui;background:#10161b;color:#eaf1ef}body{max-width:1060px;margin:auto;padding:2rem}h1{font-size:1.7rem}header,nav,main{display:flex;gap:1.5rem;align-items:center}main{align-items:stretch}article{flex:1;min-width:0;border-top:1px solid #38504c}h2{font-size:1rem}input{flex:1;accent-color:#60d4ae}img,canvas{width:100%;aspect-ratio:4/3;object-fit:contain;background:#19232b}output,code{font:14px ui-monospace,monospace}button{padding:.5rem 1rem}#status{min-height:1.4rem}@media(max-width:650px){main{display:block}}
-</style><header><h1>Robotics replay</h1><output id="stamp"></output></header>
-<nav><button id="play">Play</button><input type="range" aria-label="Playback time" id="time" min="0" max="10000" value="0"></nav>
-<p id="status" role="status">Opening recording…</p><main><article><h2>Camera</h2><img id="frame" alt="Selected RGB observation" hidden><p id="missing"></p></article><article><h2>Estimated trajectory · map X/Z</h2><canvas id="map" width="640" height="480"></canvas></article></main>
-<script>
-const by=id=>document.getElementById(id),time=by('time'),play=by('play');let lo,hi,gen=0,timer,url,playback=0;
-time.disabled=play.disabled=true;
-async function seek(id){
- const t=lo+(hi-lo)*BigInt(time.value)/10000n;
- const s=await fetch('/state?t='+t).then(r=>{if(!r.ok)throw Error('Observation unavailable');return r.json()});
- if(id!==gen)return;
- const data=s.missing?null:await fetch('/image?seq='+s.image_seq).then(r=>{if(!r.ok)throw Error('Image unavailable');return r.blob()});
- if(id!==gen)return;
- if(url)URL.revokeObjectURL(url);
- by('frame').hidden=!data;if(data){url=URL.createObjectURL(data);by('frame').src=url;}
- by('missing').textContent=data?'':'Camera observation missing';by('stamp').textContent=t+' ns';
- by('status').textContent=[s.state?.state||'No pose',s.marker?.kind,s.marker?.detail,'Capture '+(s.capture??'unavailable')].filter(Boolean).join(' · ');
- const ctx=by('map').getContext('2d');ctx.clearRect(0,0,640,480);ctx.fillStyle='#60d4ae';
- const pts=s.trajectory;if(!pts.length)return;
- const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),x=Math.min(...xs),z=Math.min(...zs),scale=Math.min(580/Math.max(.2,Math.max(...xs)-x),420/Math.max(.2,Math.max(...zs)-z));
- pts.forEach(p=>ctx.fillRect(30+(p[0]-x)*scale,450-(p[1]-z)*scale,4,4))
-}
-async function request(){const id=++gen;try{await seek(id)}catch(e){if(id===gen)by('status').textContent=e.message}}
-function stop(){++playback;clearTimeout(timer);play.textContent='Play'}
-time.oninput=()=>{stop();request()};play.onclick=()=>{
- if(play.textContent==='Pause'){stop();return}
- if(time.value==='10000')time.value=0;
- play.textContent='Pause';const start=performance.now(),base=+time.value,run=++playback;
- async function tick(){
-  time.value=Math.min(10000,base+Math.round((performance.now()-start)*1e10/Number(hi-lo||1n)));
-  await request();if(run!==playback)return;
-  if(time.value==='10000'){stop();return}timer=setTimeout(tick,250)
- }
- tick()
-};
-fetch('/info').then(r=>r.json()).then(i=>{lo=BigInt(i.start);hi=BigInt(i.end);time.disabled=play.disabled=false;request()}).catch(e=>by('status').textContent=e.message);
-</script></html>
+<!doctype html>
+<html lang="en" data-source="local">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inspect an audited indoor robotics simulation, including camera loss, relocalization and verified loop closure.">
+  <meta property="og:title" content="Robotics Spatial Intelligence · Indoor replay">
+  <meta property="og:description" content="Follow an indoor robot simulation through camera loss, tracking recovery and a verified revisit.">
+  <meta property="og:image" content="https://thephysic.github.io/robotics-spatial-intelligence/social-preview.jpg">
+  <title>Robotics Spatial Intelligence · Indoor replay</title>
+  <link rel="stylesheet" href="./replay.css">
+  <script src="./replay.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="https://github.com/ThePhysic/robotics-spatial-intelligence">Robotics Spatial Intelligence</a>
+    <a href="https://github.com/ThePhysic/robotics-spatial-intelligence/releases/tag/flagship-v2">Download recording ↗</a>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Indoor tracking replay</h1>
+      <p class="static">Recorded simulation · Seed 41873</p>
+      <p class="local">Local recording</p>
+    </section>
+    <section class="controls" aria-label="Playback controls">
+      <div class="scrubber">
+        <button id="play" type="button" disabled>Play</button>
+        <input type="range" aria-label="Playback time" id="time" min="0" max="10000" value="0" disabled>
+        <output id="stamp">0.0 s</output>
+      </div>
+      <nav class="static" id="events" aria-label="Jump to recorded event"></nav>
+      <p id="event-detail"></p>
+    </section>
+    <section class="views" aria-label="Synchronized observations">
+      <article>
+        <h2>RGB camera</h2>
+        <div class="viewport">
+          <img id="frame" alt="Selected RGB observation" hidden>
+          <p id="missing">Opening recording…</p>
+        </div>
+      </article>
+      <article>
+        <h2>Estimated trajectory <span>Map X/Z · metres</span></h2>
+        <canvas id="map" width="640" height="480" role="img" aria-label="Estimated trajectory up to the selected camera exposure"></canvas>
+      </article>
+    </section>
+    <section class="telemetry" aria-label="Selected observation telemetry">
+      <dl>
+        <div><dt>Tracking state</dt><dd id="status" role="status">Opening recording…</dd></div>
+        <div><dt>Capture / delivery</dt><dd id="timing">—</dd></div>
+        <div><dt>Geometric inliers</dt><dd id="inliers">—</dd></div>
+        <div><dt>Decode + estimation</dt><dd id="processing">—</dd></div>
+        <div class="static"><dt>IMU specific force · z</dt><dd id="accel">—</dd></div>
+      </dl>
+      <p class="static">The timeline uses camera capture time. The plotted poses are the online vision-only estimates. The IMU is displayed as telemetry. The trajectory breaks where tracking was lost.</p>
+    </section>
+    <footer class="static"><a href="https://github.com/ThePhysic/robotics-spatial-intelligence/blob/main/reports/flagship.json">Measured results ↗</a><a href="https://github.com/ThePhysic/robotics-spatial-intelligence/blob/main/docs/replay.md">Recording provenance ↗</a></footer>
+  </main>
+</body>
+</html>
